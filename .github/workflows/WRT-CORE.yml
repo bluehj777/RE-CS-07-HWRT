@@ -1,60 +1,81 @@
-#云编译公用核心
+# ==============================================================================
+# 工作流名称：WRT-CORE（云编译公用核心模块）
+# 作用说明：供 QCA-ALL.yml 与 WRT-TEST.yml 统一复用的核心构建流水线，支持 IPK / APK 双格式并行编译、
+#           宿主 Rust/Go/LLVM 加速、ccache 编译缓存世代轮替，以及按自建镜像站目录结构自动打包软件包
+# ==============================================================================
 name: WRT-CORE
 
 on:
   workflow_call:
     inputs:
+      # 机型配置文件名（对应 Config/<WRT_CONFIG>.txt）
       WRT_CONFIG:
         required: true
         type: string
+      # 固件包管理器格式（IPK 或 APK）
       WRT_FMT:
         required: true
         type: string
+      # 设备型号标识（用于固件命名与 Release 说明）
       WRT_DEVICE:
         required: true
         type: string
+      # 自建软件源下的机型专属子目录名（如 re-cs-07）
       WRT_MIRROR_DIR:
         required: true
         type: string
+      # 自建软件源根 URL（公开项目默认传入占位域名，保护私有域名隐私）
       WRT_MIRROR_URL:
         required: false
         default: ''
         type: string
+      # 默认 LuCI 主题名称（如 argon）
       WRT_THEME:
         required: true
         type: string
+      # 默认路由器主机名
       WRT_NAME:
         required: true
         type: string
+      # 默认无线 SSID（无无线机型自动跳过）
       WRT_SSID:
         required: true
         type: string
+      # 默认无线密码（无无线机型自动跳过）
       WRT_WORD:
         required: true
         type: string
+      # 默认后台管理 IP 地址
       WRT_IP:
         required: true
         type: string
+      # 默认后台密码说明（仅用于 Release 文本提示）
       WRT_PW:
         required: true
         type: string
+      # 上游源码 Git 仓库完整地址
       WRT_REPO:
         required: true
         type: string
+      # 上游源码分支名（如 owrt）
       WRT_BRANCH:
         required: true
         type: string
+      # 上游源码标识（格式：owner/repo）
       WRT_SOURCE:
         required: true
         type: string
+      # 面板临时追加的 Kconfig 插件项（可选）
       WRT_PACKAGE:
         required: false
         type: string
+      # 仅生成并导出 .config 配置文件，跳过实际编译（用于快速核验配置）
       WRT_TEST:
         required: false
         default: false
         type: boolean
 
+# 将传入参数映射为全局环境变量，供后续 Shell 脚本直接读取
 env:
   GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
   WRT_CONFIG: ${{inputs.WRT_CONFIG}}
@@ -82,9 +103,11 @@ jobs:
       cache_prefix: ${{steps.initialize-values.outputs.cache_prefix}}
       cache_key: ${{steps.clone-code.outputs.cache_key}}
     steps:
+      # 1. 检出当前云编译配置仓库
       - name: Checkout Projects
         uses: actions/checkout@main
 
+      # 2. 初始化 Ubuntu 编译环境：安装编译依赖包、设置东八区时区，并将 /mnt 大空间挂载至 ./wrt
       - name: Initialization Environment
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -111,6 +134,7 @@ jobs:
           sudo chown $USER:$USER /mnt/build_wrt
           sudo ln -s /mnt/build_wrt $GITHUB_WORKSPACE/wrt
 
+      # 3. 解析目标平台架构、区分 IPK/APK 独立缓存前缀，并生成构建时间戳
       - name: Initialization Values
         id: initialize-values
         run: |
@@ -147,6 +171,7 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "cache_prefix=$WRT_CACHE_PREFIX" >> "$GITHUB_OUTPUT"
 
+      # 4. 克隆上游 ImmortalWrt 源码，并剔除海外 GitHub Runner 访问缓慢的国内源码镜像源
       - name: Clone Code
         id: clone-code
         run: |
@@ -159,7 +184,7 @@ jobs:
           echo "WRT_CACHE_KEY=$WRT_CACHE_PREFIX-$WRT_FULL_HASH" >> $GITHUB_ENV
           echo "cache_key=$WRT_CACHE_PREFIX-$WRT_FULL_HASH" >> "$GITHUB_OUTPUT"
 
-          # GitHub Action 移除国内下载源
+          # GitHub Actions 位于海外机房，移除国内下载镜像源以提升 make download 成功率与速度
           PROJECT_MIRRORS_FILE="./scripts/projectsmirrors.json"
           if [ -f "$PROJECT_MIRRORS_FILE" ]; then
             jq -e --tab 'del(.[][] | select(test(".cn/|tencent|aliyun")))' \
@@ -167,10 +192,12 @@ jobs:
             mv -- "$PROJECT_MIRRORS_FILE.tmp" "$PROJECT_MIRRORS_FILE"
           fi
 
+      # 5. 统一修正本地脚本与配置文件的换行符 (CRLF -> LF) 及可执行权限
       - name: Check Scripts
         run: |
           find ./ -maxdepth 3 -type f -iregex ".*\(txt\|sh\)$" -exec dos2unix {} \; -exec chmod +x {} \;
 
+      # 6. 恢复历史编译缓存（.ccache、host 工具链与交叉编译 toolchain）
       - name: Restore Build Cache
         id: cache-restore
         if: ${{ !inputs.WRT_TEST }}
@@ -183,6 +210,7 @@ jobs:
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
+      # 7. 刷新恢复缓存中的 stamp 时间戳，防止 OpenWrt 误判交叉工具链过期而重新编译
       - name: Prepare Restored Build Cache
         if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-matched-key != '' }}
         run: |
@@ -193,6 +221,7 @@ jobs:
           echo "1" > ./wrt/tmp/.build
           echo "restored build cache: ${{steps.cache-restore.outputs.cache-matched-key}}"
 
+      # 8. 更新并安装全部官方 Feeds 软件包索引
       - name: Update Feeds
         run: |
           cd ./wrt/
@@ -200,6 +229,7 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      # 9. 拉取自定义第三方插件、执行源码级兼容性/界面修补，并优化 i2c-tools 编译依赖
       - name: Custom Packages
         run: |
           cd ./wrt/
@@ -208,6 +238,7 @@ jobs:
           $GITHUB_WORKSPACE/Scripts/Handles.sh
           $GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh
 
+      # 10. 合并 Kconfig 配置文件、应用系统默认设置、配置宿主 Go/Python/LLVM 加速，并在 defconfig 后注入镜像源
       - name: Custom Settings
         run: |
           cd ./wrt/
@@ -223,9 +254,10 @@ jobs:
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
 
-          # 在 defconfig 解析完架构后注入自建镜像源
+          # 在 defconfig 解析完最终软件包架构后，注入自建镜像源占位配置与 set-mirror 工具
           $GITHUB_WORKSPACE/Scripts/Settings.sh --post-defconfig
 
+      # 11. 挂载 Runner 预装的 Rust 交叉工具链，跳过漫长的 host-rust 源码编译
       - name: Prepare Rust Toolchain
         if: ${{ !inputs.WRT_TEST }}
         run: |
@@ -233,6 +265,7 @@ jobs:
 
           $GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh
 
+      # 12. 多线程预下载全部软件包源码包
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
         run: |
@@ -240,6 +273,7 @@ jobs:
 
           make download -j$(nproc)
 
+      # 13. 多核并行编译固件与全部 =m 扩展包；若并行偶发失败则自动回退至单线程输出详细日志定位报错，最后生成包索引
       - name: Compile Firmware
         if: ${{ !inputs.WRT_TEST }}
         run: |
@@ -250,6 +284,7 @@ jobs:
             make -j1 V=s BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/serial.tsv"
           make package/index V=s
 
+      # 14. 收集编译耗时排行、ccache 命中率及工具链快照（无论成功或失败均执行，便于排障）
       - name: Collect Build Reports
         if: ${{ !inputs.WRT_TEST && always() }}
         continue-on-error: true
@@ -258,6 +293,7 @@ jobs:
 
           $GITHUB_WORKSPACE/.github/scripts/collect-build-reports.sh
 
+      # 15. 上传编译诊断报告至 Actions Artifacts（保留 7 天）
       - name: Upload Build Reports
         if: ${{ !inputs.WRT_TEST && always() }}
         continue-on-error: true
@@ -267,6 +303,7 @@ jobs:
           path: ./build-reports/
           retention-days: 7
 
+      # 16. 当底包源码有更新（未精确命中当前 Commit 缓存）且编译成功时，保存新一代编译缓存
       - name: Save Build Cache
         if: ${{ !inputs.WRT_TEST && success() && steps.cache-restore.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@main
@@ -277,6 +314,7 @@ jobs:
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
+      # 17. 打印云端编译机 CPU 规格与磁盘占用概况
       - name: Machine Information
         run: |
           cd ./wrt/
@@ -289,6 +327,7 @@ jobs:
           du -h --max-depth=1
           echo "======================="
 
+      # 18. 整理固件镜像与 snapshots/ 层级自建源全量包压缩包，准备发布至 GitHub Releases
       - name: Package Firmware
         run: |
           cd ./wrt/ && mkdir -p ./upload/
@@ -304,7 +343,7 @@ jobs:
               echo "WRT_MODS=$WRT_MODS"
             } >> "$GITHUB_ENV"
 
-            # 复制固件文件至 upload（附加 ipk/apk 前缀防混淆）
+            # 复制固件镜像文件至 upload 目录（在文件名前附加 ipk-/apk- 标识防混淆）
             for FILE in ./bin/targets/*/*/*; do
               [ -f "$FILE" ] || continue
               BASENAME=$(basename "$FILE")
@@ -320,7 +359,7 @@ jobs:
               esac
             done
 
-            # 按自建镜像站 snapshots/ 层级整理全量软件包并打包
+            # 按自建镜像站 snapshots/ 目录结构整理内核模块包与全量插件包，实现服务端一步解压上线
             STAGE_DIR="./mirror_stage/snapshots"
             rm -rf ./mirror_stage
             if [[ "$WRT_FMT" == "APK" ]]; then
@@ -344,6 +383,7 @@ jobs:
             make clean -j$(nproc)
           fi
 
+      # 19. 自动创建 GitHub Release 并上传固件、配置清单与自建源整包压缩档
       - name: Release Firmware
         uses: softprops/action-gh-release@master
         with:
@@ -369,6 +409,7 @@ jobs:
             固件已集成插件：${{env.WRT_LIST}}
             已编译未集成的插件（已按 snapshots/ 目录结构打包）：${{env.WRT_MODS}}
 
+  # 缓存世代滚动清理任务：在新缓存保存成功后，自动删除同平台同格式下的旧 Commit 历史缓存，防止撑爆 GitHub 10GB 缓存配额
   cache-rollover:
     name: Roll cache generations (${{inputs.WRT_FMT}})
     needs: core
@@ -387,6 +428,7 @@ jobs:
         run: |
           set -euo pipefail
 
+          # 确认本次构建对应的新缓存已成功落盘后再清理旧缓存，防止误删唯一可用缓存
           CURRENT_CACHE_KEYS=$(gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_KEY" --ref "$GITHUB_REF" --limit 100 --json key --jq '.[].key')
           CURRENT_CACHE_FOUND=0
           while IFS= read -r CACHE_KEY; do
@@ -401,6 +443,7 @@ jobs:
             exit 0
           fi
 
+          # 遍历相同前缀（仅限同格式 IPK 或 APK 自身分区）的历史缓存，剔除旧版本缓存
           gh cache list --repo "$GH_REPO" --key "$WRT_CACHE_PREFIX-" --ref "$GITHUB_REF" --limit 100 --json id,key --jq '.[] | [.id, .key] | @tsv' |
             while IFS=$'\t' read -r CACHE_ID CACHE_KEY; do
               [ -n "$CACHE_ID" ] || continue

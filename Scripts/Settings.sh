@@ -1,9 +1,17 @@
 #!/bin/bash
+# ==============================================================================
+# 脚本名称：Settings.sh
+# 作用说明：定制固件默认参数（IP/主机名/主题/签名/无线/包格式）与注入自建软件源（当前目录：./wrt/）
+# 运行机制：分为两个阶段调用：
+#   - 阶段一（默认无参，make defconfig 前运行）：修改默认配置、裁剪无无线机型预留内存、写入 Kconfig 选项
+#   - 阶段二（--post-defconfig，make defconfig 后运行）：读取精确包架构名，动态生成 IPK/APK 自建源配置并内置 set-mirror 工具
+# ==============================================================================
 
 # =========================================================
 # 阶段二（--post-defconfig）：在 make defconfig 后提取精确架构并注入自建镜像源
 # =========================================================
 if [[ "${1:-}" == "--post-defconfig" ]]; then
+	# 通过 OpenWrt 顶层 rules.mk 读取当前设备最终解析出的软件包架构名（例如 aarch64_cortex-a53）
 	WRT_ARCH=$(make --no-print-directory -s -f - TOPDIR="$PWD" ci-arch <<'MAKE'
 include $(TOPDIR)/rules.mk
 .PHONY: ci-arch
@@ -18,7 +26,7 @@ MAKE
 
 	DEFAULT_CN_FILE="./package/emortal/default-settings/files/99-default-settings-chinese"
 	if [ -f "$DEFAULT_CN_FILE" ]; then
-		# 保留上游脚本前半部分的时区(Asia/Shanghai)与国内NTP设置，移除原有的镜像源改写段
+		# 保留上游脚本前半部分的时区 (Asia/Shanghai) 与国内 NTP 服务器设置，截断移除原有的官方镜像源改写段
 		awk '
 			/^if uci -q get system\.@imm_init\[0\]\.opkg_mirror/ { exit }
 			/^sed -i\.bak .*distfeeds/ { exit }
@@ -27,7 +35,7 @@ MAKE
 		' "$DEFAULT_CN_FILE" > "${DEFAULT_CN_FILE}.tmp"
 		mv -f "${DEFAULT_CN_FILE}.tmp" "$DEFAULT_CN_FILE"
 
-		# 收集当前配置实际启用的软件源分类（base/luci/packages 默认启用，routing/telephony 按需）
+		# 收集当前配置实际启用的软件源分类（base/luci/packages 默认启用，routing/telephony 按需启用）
 		ENABLED_FEEDS=("base" "luci" "packages")
 		grep -q "^CONFIG_FEED_routing=y" ./.config && ENABLED_FEEDS+=("routing")
 		grep -q "^CONFIG_FEED_telephony=y" ./.config && ENABLED_FEEDS+=("telephony")
@@ -35,6 +43,7 @@ MAKE
 		MIRROR_BASE="${WRT_MIRROR_URL%/}"
 		MIRROR_SUBDIR="${WRT_MIRROR_DIR:-re-cs-07}"
 
+		# 按当前固件包管理格式（APK 或 IPK）写入对应的自建源地址（公开仓库默认写入占位域名防隐私泄露）
 		if [ -n "$MIRROR_BASE" ]; then
 			if [[ "${WRT_FMT^^}" == "APK" ]]; then
 				{
@@ -61,6 +70,7 @@ MAKE
 				echo "Injected custom IPK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR) into 99-default-settings-chinese!"
 			fi
 		elif [[ "${WRT_FMT^^}" != "APK" ]] && [ -f "$GITHUB_WORKSPACE/Scripts/patches/99-default-settings-chinese" ]; then
+			# 兜底逻辑：当未传入 WRT_MIRROR_URL 且为 IPK 模式时，追加静态补丁模板
 			cat "$GITHUB_WORKSPACE/Scripts/patches/99-default-settings-chinese" >> "$DEFAULT_CN_FILE"
 		fi
 
@@ -68,11 +78,12 @@ MAKE
 		chmod +x "$DEFAULT_CN_FILE"
 	fi
 
-	# 内置 set-mirror 快捷命令：刷机后执行 `set-mirror 真实域名` 即可一键替换软件源域名（兼容 IPK 与 APK）
+	# 向固件内置 /usr/bin/set-mirror 快捷命令：刷机后通过 SSH 执行 `set-mirror 真实域名` 即可一键替换占位软件源（兼容 IPK 与 APK）
 	SET_MIRROR_BIN="./package/base-files/files/usr/bin/set-mirror"
 	mkdir -p "$(dirname "$SET_MIRROR_BIN")"
 	cat << EOF > "$SET_MIRROR_BIN"
 #!/bin/sh
+# 固件内置自建软件源域名一键替换工具（自动兼容 opkg 与 apk）
 
 INPUT="\${1%/}"
 if [ -z "\$INPUT" ]; then
@@ -82,6 +93,7 @@ if [ -z "\$INPUT" ]; then
 	exit 1
 fi
 
+# 自动补全协议头与默认目录前缀
 case "\$INPUT" in
 	http://*|https://*)
 		REST="\${INPUT#*://}"
@@ -122,7 +134,7 @@ fi
 # 阶段一（默认）：常规系统定制与 Kconfig 预写入
 # =========================================================
 
-#移除默认集合中的 luci-app-attendedsysupgrade
+# 移除默认 LuCI 集合中的在线升级插件 luci-app-attendedsysupgrade
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "/attendedsysupgrade/d" {} +
 #修改默认主题
 find ./feeds/luci/collections/ -type f -name "Makefile" -exec sed -i "s/luci-theme-bootstrap/luci-theme-$WRT_THEME/g" {} +

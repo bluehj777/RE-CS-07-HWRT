@@ -1,10 +1,15 @@
 #!/bin/bash
+# ==============================================================================
+# 脚本名称：Handles.sh
+# 作用说明：在 feeds 安装与自定义包拉取完成后、make defconfig 之前执行源码级修补（当前目录：./wrt/）
+# 涵盖内容：内核模块打包冲突修复、编译依赖修复、主题美化、LuCI 菜单归类与 Tailscale 内核参数保护
+# ==============================================================================
 
-#当前工作目录：./wrt/
 FEEDS_PATH="./feeds"
 PACKAGE_PATH="./package"
 
-#修补命令统一入口：FIX <名称> <守卫路径> <命令...>
+# 通用修补包装函数：FIX <修补项名称> <守卫文件或目录路径> <修补命令...>
+# 当守卫路径存在时才执行修补；若个别修补失败仅打印提示，不中断整体固件编译流程
 FIX() {
 	local NAME=$1
 	local GUARD=$2
@@ -20,13 +25,31 @@ FIX() {
 	fi
 }
 
-#关闭GnuTLS的TPM2自动探测，避免引入未声明的TSS2依赖导致编译失败
+# 1. 修复上游 owrt 分支中 kmod-nft-bridge 与 kmod-nf-conntrack-bridge 重复打包 nf_conntrack_bridge.ko 的问题
+# 背景：上游将 nf_conntrack_bridge.ko 拆分为独立的 kmod-nf-conntrack-bridge，但未同步移除 include/netfilter.mk 中 NFT_BRIDGE 的旧条目，
+#       导致 IPK (opkg) 安装根文件系统时触发 check_data_file_clashes 文件归属冲突报错。
+# 方案：移除 NFT_BRIDGE 中的重复模块条目，并让 kmod-nft-bridge 显式依赖 +kmod-nf-conntrack-bridge，兼顾无冲突打包与完整功能。
+FIX_NFT_BRIDGE_CLASH() {
+	local INC_NF_MK="./include/netfilter.mk"
+	local PKG_NF_MK="./package/kernel/linux/modules/netfilter.mk"
+
+	sed -i '/call nf_add,NFT_BRIDGE,CONFIG_NF_CONNTRACK_BRIDGE,/d' "$INC_NF_MK"
+	sed -i '/^define KernelPackage\/nft-bridge$/,/^endef$/s/^[[:space:]]*DEPENDS:=+kmod-nft-core$/  DEPENDS:=+kmod-nft-core +kmod-nf-conntrack-bridge/' "$PKG_NF_MK"
+
+	! grep -Fq "call nf_add,NFT_BRIDGE,CONFIG_NF_CONNTRACK_BRIDGE," "$INC_NF_MK" && \
+		grep -A 6 "^define KernelPackage/nft-bridge$" "$PKG_NF_MK" | grep -Fq "+kmod-nf-conntrack-bridge"
+}
+if [ -f "./package/kernel/linux/modules/netfilter.mk" ] && grep -Fq "define KernelPackage/nf-conntrack-bridge" "./package/kernel/linux/modules/netfilter.mk"; then
+	FIX "nft-bridge-clash" "./include/netfilter.mk" FIX_NFT_BRIDGE_CLASH
+fi
+
+# 2. 关闭 GnuTLS 的 TPM2 自动探测，避免宿主环境检测到 TSS2 库而引入未声明依赖导致编译失败
 GNUTLS_FILE="$FEEDS_PATH/packages/libs/gnutls/Makefile"
 if [ -f "$GNUTLS_FILE" ] && ! grep -Fq -- '--without-tpm2' "$GNUTLS_FILE"; then
 	FIX "gnutls" "$GNUTLS_FILE" sed -i '/package.mk/a CONFIGURE_ARGS += --without-tpm2' "$GNUTLS_FILE"
 fi
 
-#保持Argon原生默认蓝紫色(#5e72e4)，仅将登录背景替换为空白背景
+# 3. 保持 Argon 主题原生默认蓝紫色 (#5e72e4)，仅将默认登录背景图替换为自带的纯透明/空白背景
 ARGON_BG_FILE=$(find "$PACKAGE_PATH" -type f -path "*/luci-theme-argon/htdocs/luci-static/argon/img/bg.webp" | head -1)
 if [ -n "$ARGON_BG_FILE" ] && [ -f "$ARGON_BG_FILE" ]; then
 	ARGON_DIR=$(dirname "$ARGON_BG_FILE")
@@ -35,7 +58,8 @@ if [ -n "$ARGON_BG_FILE" ] && [ -f "$ARGON_BG_FILE" ]; then
 	fi
 fi
 
-#将 WOL Ultra 从独立“管控(control)”一级菜单移回“服务(services)”菜单下，保持左侧菜单简洁一致
+# 4. 将 WOL Ultra 从独立的“管控(control)”一级菜单移回“服务(services)”菜单下
+# 目的：保持左侧一级导航栏整洁，固定为“状态 -> 系统 -> 服务 -> NAS -> VPN -> 网络 -> 退出”
 WOLULTRA_MENU=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-wolultra/root/usr/share/luci/menu.d/luci-app-wolultra.json" | head -1)
 FIX_WOLULTRA_MENU() {
 	jq 'del(."admin/control") | ."admin/services/wolultra" = ."admin/control/wolultra" | del(."admin/control/wolultra")' \
@@ -46,11 +70,12 @@ if [ -n "$WOLULTRA_MENU" ]; then
 	FIX "wolultra-menu" "$WOLULTRA_MENU" FIX_WOLULTRA_MENU
 fi
 
-#修改natmapt菜单位置至“服务”（同步上游 VIKINGYFY）
+# 5. 修改 natmapt 菜单位置：从“网络(network)”移至“服务(services)”（同步上游 VIKINGYFY 规范）
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
 
-#修复Tailscale启动时强制改写 net.ipv4.conf.all.src_valid_mark=1 导致局域网分流/科学上网异常的问题（tailscale#19860）
+# 6. 修复 Tailscale 启动时强行设置 net.ipv4.conf.all.src_valid_mark=1 导致局域网透明代理/科学上网分流失效的已知问题（tailscale#19860）
+# 原理：在默认 UCI 配置中开启 disable_src_valid_mark='1'，并在 procd 启动脚本中注入官方环境变量 TS_DEBUG_DISABLE_SRC_VALID_MARK=1
 FIX_TAILSCALE_SRC_VALID_MARK() {
 	local TS_INIT="$FEEDS_PATH/packages/net/tailscale/files/tailscale.init"
 	local TS_CONF="$FEEDS_PATH/packages/net/tailscale/files/tailscale.conf"
@@ -67,7 +92,7 @@ FIX_TAILSCALE_SRC_VALID_MARK() {
 }
 FIX "tailscale-src-valid-mark" "$FEEDS_PATH/packages/net/tailscale/files/tailscale.init" FIX_TAILSCALE_SRC_VALID_MARK
 
-#修复DDNS日志框无法纵向滚动问题
+# 7. 修复 LuCI DDNS 概览页面日志文本框无法纵向滚动查看的问题
 DDNS_OVERVIEW_FILE=$(find "$PACKAGE_PATH" "$FEEDS_PATH/luci/" -type f -path "*/luci-app-ddns/htdocs/luci-static/resources/view/ddns/overview.js" 2>/dev/null | head -1)
 if [ -n "$DDNS_OVERVIEW_FILE" ]; then
 	FIX "ddns-log-scroll" "$DDNS_OVERVIEW_FILE" sed -i "s/'textarea', { 'style': 'width:100%;/'textarea', { 'style': 'width:100%; overflow-y:auto;/" "$DDNS_OVERVIEW_FILE"

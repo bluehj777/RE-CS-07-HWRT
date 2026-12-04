@@ -1,11 +1,15 @@
+# ==============================================================================
+# 工作流名称：Auto-Clean（历史 Release 与工作流运行记录清理）
+# 作用说明：清理过期的固件发布版本、Git 标签及 Actions 运行日志（完成后会联动触发 QCA-ALL 重新编译）
+# ==============================================================================
 name: Auto-Clean
 
 on:
-  #自动清理：每隔2天凌晨 4:00
+  # 定时清理计划（默认注释关闭，如需开启定时自动重编可取消下方注释：UTC 20:00 = 北京时间次日凌晨 04:00）
   #schedule:
   #  - cron: 0 20 */2 * *
-    #- cron: 0 20 * * *
-  #手动清理
+  #  - cron: 0 20 * * *
+  # 手动点击触发清理
   workflow_dispatch:
 
 permissions: write-all
@@ -18,8 +22,11 @@ jobs:
         uses: ophub/delete-releases-workflows@main
         with:
           gh_token: ${{secrets.GITHUB_TOKEN}}
+          # 开启旧 Release 清理，并保留最新的 9 个固件发布记录
           delete_releases: true
           releases_keep_latest: 9
+          # 同步清理被删除 Release 关联的孤立 Git Tag
           delete_tags: true
+          # 清理历史 Actions 运行记录（保留天数设为 0 表示清空旧记录）
           delete_workflows: true
           workflows_keep_day: 0

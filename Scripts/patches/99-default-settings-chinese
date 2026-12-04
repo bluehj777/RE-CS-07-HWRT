@@ -1,3 +1,5 @@
+# 静态兜底软件源配置片段（当未设置 WRT_MIRROR_URL 环境变量且为 IPK 格式时追加至 99-default-settings-chinese）
+# 注：默认使用占位域名 xxx.xxxx.xxx 保护公开仓库隐私，刷机后执行 `set-mirror 您的域名` 即可替换为真实自建源
 mkdir -p /etc/opkg
 cat << "EOF" > /etc/opkg/distfeeds.conf
 src/gz immortalwrt_kmods https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/targets/qualcommax/ipq60xx/packages
@@ -5,5 +7,5 @@ src/gz immortalwrt_base https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/p
 src/gz immortalwrt_luci https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/packages/aarch64_cortex-a53/re-cs-07/luci
 src/gz immortalwrt_packages https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/packages/aarch64_cortex-a53/re-cs-07/packages
 EOF
-# 注释掉 opkg.conf 中的签名检查选项
+# 注释掉 opkg.conf 中的签名校验选项，允许直接安装自建镜像站编译生成的 .ipk 软件包
 sed -i 's/^option check_signature/#option check_signature/' /etc/opkg.conf 2>/dev/null || true

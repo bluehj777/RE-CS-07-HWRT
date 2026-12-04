@@ -1,9 +1,17 @@
-#设备平台
+# =========================================================
+# 配置文件：IPQ60XX-WIFI-NO.txt（京东云太乙 RE-CS-07 硬件平台配置）
+# 作用说明：指定高通 IPQ6010 目标平台与设备型号，并裁剪纯有线机型无需的 ath11k 无线驱动与固件
+# =========================================================
+
+# 1. 目标架构与子平台（Qualcomm Atheros 802.11ax SoC -> IPQ60xx）
 CONFIG_TARGET_qualcommax=y
 CONFIG_TARGET_qualcommax_ipq60xx=y
-#设备列表（仅针对京东云太乙 RE-CS-07）
+
+# 2. 目标路由器设备型号（仅编译京东云太乙有线路由器 JDCloud RE-CS-07）
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y
-#裁剪WIFI驱动与固件（保留默认 kmod-nss-wifi-drv 以加速 USB 5G 模块与 USB 网卡转发）
+
+# 3. 裁剪物理 WiFi 驱动、无线射频固件与 hostapd/wpad 组件以释放闪存与内存
+# 注：刻意保留平台默认的 kmod-nss-wifi-drv，用于加速 USB 5G 模块 (Raw-IP) 与 USB 网卡的 NSS 硬件转发
 CONFIG_PACKAGE_kmod-ath=n
 CONFIG_PACKAGE_kmod-ath11k=n
 CONFIG_PACKAGE_kmod-ath11k-ahb=n

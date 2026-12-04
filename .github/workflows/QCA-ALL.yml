@@ -1,14 +1,17 @@
-#CI项目
+# ==============================================================================
+# 工作流名称：QCA-ALL（京东云太乙 RE-CS-07 正式固件编译入口）
+# 作用说明：支持手动面板触发（可选 ipk / apk / both 双格式并行编译）或由 Auto-Clean 联动触发
+# ==============================================================================
 name: QCA-ALL
 
-#CI计划
+# 触发条件
 on:
-  #自动编译：当Auto-Clean运行完成后
+  # 联动触发：当 Auto-Clean 清理旧版本工作流运行完成后自动触发（默认构建 IPK 格式）
   workflow_run:
     workflows: ["Auto-Clean"]
     types:
       - completed
-  #手动编译
+  # 手动触发：支持在 GitHub Actions 页面交互式选择包格式与附加参数
   workflow_dispatch:
     inputs:
       PKG_FMT:
@@ -30,14 +33,15 @@ on:
         required: false
         type: boolean
 
-#CI权限
+# 赋予读写权限（用于发布 GitHub Releases 与管理 Actions 缓存）
 permissions: write-all
 
-#CI任务
+# 编译任务矩阵
 jobs:
   config:
     name: ${{matrix.CONFIG}}-${{matrix.FMT}}
     strategy:
+      # 某一种格式失败时不取消另一种正在并行编译的格式
       fail-fast: false
       matrix:
         CONFIG: [IPQ60XX-WIFI-NO]
@@ -45,7 +49,7 @@ jobs:
         BRANCH: [owrt]
         FMT: ${{ inputs.PKG_FMT == 'both' && fromJSON('["IPK", "APK"]') || inputs.PKG_FMT == 'apk' && fromJSON('["APK"]') || fromJSON('["IPK"]') }}
 
-    #调用公用编译核心WRT-CORE.yml
+    # 调用公用编译核心 WRT-CORE.yml
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       #编译配置

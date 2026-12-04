@@ -1,18 +1,32 @@
 #!/bin/bash
+# ==============================================================================
+# 脚本名称：Packages.sh
+# 作用说明：拉取第三方插件源码、替换官方 feeds 中的同名旧包，并自动同步核心二进制组件版本（当前目录：./wrt/）
+# ==============================================================================
 
-#安装和更新软件包（当前工作目录：./wrt/）
+# 拉取与替换第三方软件包函数
+# 用法：UPDATE_PACKAGE <包名关键字> <GitHub作者/仓库名> <分支名> [特殊模式: pkg|name] [额外需清理的同名包列表]
+# 参数说明：
+#   $1 PKG_NAME    : 目标插件名称（用于清理旧包及 pkg/name 模式定位）
+#   $2 PKG_REPO    : GitHub 仓库路径（格式：owner/repo）
+#   $3 PKG_BRANCH  : 克隆的指定分支名
+#   $4 PKG_SPECIAL : 可选提取模式：
+#                    - 留空  ：直接将整个仓库克隆至 ./package/<仓库名>
+#                    - "pkg" ：从大杂烩仓库中仅提取匹配 *PKG_NAME* 的子目录至 ./package/（使用 _tmp_ 临时目录防同名误删）
+#                    - "name"：克隆后将目录重命名为 ./package/<PKG_NAME>
+#   $5 Custom List : 可选，空格分隔的额外包名列表，一并从 feeds/luci 与 feeds/packages 中剔除以防包定义冲突
 UPDATE_PACKAGE() {
 	local PKG_NAME=$1
 	local PKG_REPO=$2
 	local PKG_BRANCH=$3
 	local PKG_SPECIAL=$4
-	local PKG_LIST=("$PKG_NAME" $5)  # 第5个参数为自定义名称列表
+	local PKG_LIST=("$PKG_NAME" $5)
 	local REPO_NAME=${PKG_REPO#*/}
 	local REPO_PATH="./package/$REPO_NAME"
 
 	echo " "
 
-	# 删除本地 feeds 中可能存在的同名或关联软件包
+	# 步骤1：删除官方 feeds 中已存在的同名或关联旧包，避免编译期 Makefile 覆盖冲突
 	for NAME in "${PKG_LIST[@]}"; do
 		echo "Search directory: $NAME"
 		local FOUND_DIRS=$(find ./feeds/luci/ ./feeds/packages/ -maxdepth 3 -type d -iname "*$NAME*" 2>/dev/null)
@@ -27,15 +41,16 @@ UPDATE_PACKAGE() {
 		fi
 	done
 
+	# 若为 pkg 子目录提取模式，先克隆到临时目录，防止仓库名与子包名相同时删除临时目录误删提取结果
 	if [[ "$PKG_SPECIAL" == "pkg" ]]; then
 		REPO_PATH="./package/_tmp_$REPO_NAME"
 	fi
 
-	# 克隆 GitHub 仓库（避免重复克隆同名目录报错）
+	# 步骤2：浅克隆目标 GitHub 仓库最新代码
 	rm -rf "$REPO_PATH"
 	git clone --depth=1 --single-branch --branch "$PKG_BRANCH" "https://github.com/$PKG_REPO.git" "$REPO_PATH"
 
-	# 处理克隆的仓库
+	# 步骤3：按指定模式整理目录结构
 	if [[ "$PKG_SPECIAL" == "pkg" ]]; then
 		find "$REPO_PATH" -mindepth 1 -maxdepth 3 -type d -iname "*$PKG_NAME*" -prune -exec cp -rf {} ./package/ \;
 		rm -rf "$REPO_PATH"
@@ -45,17 +60,17 @@ UPDATE_PACKAGE() {
 	fi
 }
 
-# 主题与核心增强组件（同步原作者 VIKINGYFY 仓库）
+# 1. 主题与核心增强组件（同步上游 VIKINGYFY 维护的配套包：含新版 HomeProxy、匹配的 sing-box、WOL Ultra、磁盘管理等）
 UPDATE_PACKAGE "luci-theme-argon" "sbwml/luci-theme-argon" "openwrt-25.12"
 UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "axonhub diskmanager gecoosac miniupnpd sing-box luci-app-homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
 
-# 代理与分流备选插件
+# 2. 科学上网与 DNS 分流备选插件（编译为 =m 独立安装包备用，覆盖 XHTTP / Clash Meta / MosDNS 等场景）
 UPDATE_PACKAGE "nikki" "nikkinikki-org/OpenWrt-nikki" "main"
 UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
 UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 UPDATE_PACKAGE "mosdns" "sbwml/luci-app-mosdns" "v5" "" "v2dat"
 
-# 组网、NAT穿透、转发与实用工具插件（全部采用最新原作者仓库，tailscale 界面直接使用官方源 luci-app-tailscale-community）
+# 3. 异地组网、NAT 穿透、端口转发与系统实用工具（Tailscale Web 界面直接采用官方源原生 JS 版 luci-app-tailscale-community）
 UPDATE_PACKAGE "easytier" "EasyTier/luci-app-easytier" "main"
 UPDATE_PACKAGE "lucky" "gdy666/luci-app-lucky" "main"
 UPDATE_PACKAGE "partexp" "sirpdboy/luci-app-partexp" "main"
@@ -66,12 +81,13 @@ UPDATE_PACKAGE "natmapt" "muink/openwrt-natmapt" "master"
 UPDATE_PACKAGE "stuntman" "muink/openwrt-stuntman" "master"
 UPDATE_PACKAGE "luci-app-natmapt" "muink/luci-app-natmapt" "master"
 
-# 5G 模块与 IPTV 扩展插件
+# 4. 5G 移动通信模块管理 (QModem) 与 IPTV 扩展插件
 UPDATE_PACKAGE "qmodem" "FUjr/QModem" "main"
 UPDATE_PACKAGE "luci-app-gpoint" "Kodo-kakaku/luci-app-gpoint" "main"
 UPDATE_PACKAGE "luci-app-xupnpd" "Kuron88/luci-app-xupnpd" "main"
 
-#更新软件包版本
+# 自动追踪并更新软件包 Makefile 中的上游 Release 版本号与源码 SHA256 校验值
+# 用法：UPDATE_VERSION <软件包名> [是否包含预发布版: true|false，默认 false] [强制指定版本号，可选]
 UPDATE_VERSION() {
 	local PKG_NAME=$1
 	local PKG_MARK=${2:-false}
@@ -85,6 +101,7 @@ UPDATE_VERSION() {
 
 	echo -e "\n$PKG_NAME version update has started!"
 
+	# 若存在 GITHUB_TOKEN 则附带鉴权头，避免 GitHub API 匿名请求触发频率限制
 	local CURL_AUTH=()
 	if [ -n "${GITHUB_TOKEN:-}" ]; then
 		CURL_AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN")
@@ -122,6 +139,7 @@ UPDATE_VERSION() {
 		echo "old version: $OLD_VER $OLD_HASH"
 		echo "target version: $NEW_VER $NEW_HASH"
 
+		# 仅当上游新版本号大于当前 Makefile 版本号（或显式指定了目标版本）时才执行替换
 		if [ -n "$TARGET_VERSION" ] || ([[ "$NEW_VER" =~ ^[0-9].* ]] && dpkg --compare-versions "$OLD_VER" lt "$NEW_VER"); then
 			sed -i "s/PKG_VERSION:=.*/PKG_VERSION:=$NEW_VER/g" "$PKG_FILE"
 			sed -i "s/PKG_HASH:=.*/PKG_HASH:=$NEW_HASH/g" "$PKG_FILE"
@@ -132,11 +150,11 @@ UPDATE_VERSION() {
 	done
 }
 
-#UPDATE_VERSION "软件包名" "测试版，true，可选，默认为否" "指定版本，可选"
-#UPDATE_VERSION "sing-box"
+# 自动升级核心组件版本（注：sing-box 由 VIKINGYFY/packages 与 HomeProxy 严格配套维护，故不单独覆盖）
+# UPDATE_VERSION "sing-box"
 UPDATE_VERSION "tailscale"
 
-#引入私有扩展脚本（与上游 VIKINGYFY 保持一致）
+# 可选扩展钩子：若本地存在私有脚本 Scripts/PRIVATE.sh 则自动加载执行（同步上游 VIKINGYFY 设计）
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
 	source "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh"
 fi

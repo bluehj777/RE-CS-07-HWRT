@@ -1,18 +1,23 @@
-#CI项目
+# ==============================================================================
+# 工作流名称：WRT-TEST（配置核验与源码对比测试工作流）
+# 作用说明：默认勾选 TEST=true 仅快速生成并导出最终 .config（约 3~5 分钟），也可切换不同底包仓库或分支试编译
+# ==============================================================================
 name: WRT-TEST
 
-#CI计划
+# 触发条件：仅限手动触发
 on:
-  #手动编译
   workflow_dispatch:
     inputs:
+      # 选择要验证的配置文件（正式配置 IPQ60XX-WIFI-NO 或精简测试配置 TEST）
       CONFIG:
+        description: '选择编译配置文件'
         default: 'IPQ60XX-WIFI-NO'
         required: true
         type: choice
         options:
           - IPQ60XX-WIFI-NO
           - TEST
+      # 选择固件包管理器格式
       PKG_FMT:
         description: '选择固件包管理器格式（ipk / apk / both）'
         default: 'ipk'
@@ -22,30 +27,37 @@ on:
           - ipk
           - apk
           - both
+      # 选择底包源码仓库（用于对比 VIKINGYFY 与官方 ImmortalWrt）
       SOURCE:
+        description: '选择上游源码仓库'
         default: 'VIKINGYFY/immortalwrt'
         required: true
         type: choice
         options:
           - VIKINGYFY/immortalwrt
           - immortalwrt/immortalwrt
+      # 指定源码分支
       BRANCH:
+        description: '指定源码分支名称'
         default: 'owrt'
         required: true
         type: string
+      # 临时追加或覆盖的 Kconfig 选项
       PACKAGE:
+        description: '手动调整插件包，多个请用\n符号隔开。'
         required: false
         type: string
+      # 默认开启：仅运行到 make defconfig 并上传最终配置文件，不耗时编译固件
       TEST:
         description: '仅输出配置文件，不编译固件。'
         default: true
         required: true
         type: boolean
 
-#CI权限
+# 赋予读写权限
 permissions: write-all
 
-#CI任务
+# 测试任务矩阵
 jobs:
   config:
     name: ${{inputs.CONFIG}}-${{matrix.FMT}}
@@ -53,7 +65,7 @@ jobs:
       fail-fast: false
       matrix:
         FMT: ${{ inputs.PKG_FMT == 'both' && fromJSON('["IPK", "APK"]') || inputs.PKG_FMT == 'apk' && fromJSON('["APK"]') || fromJSON('["IPK"]') }}
-    #调用公用编译核心WRT-CORE.yml
+    # 调用公用编译核心 WRT-CORE.yml
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       #编译配置
