@@ -13,6 +13,15 @@ on:
         options:
           - IPQ60XX-WIFI-NO
           - TEST
+      PKG_FMT:
+        description: '选择固件包管理器格式（ipk / apk / both）'
+        default: 'ipk'
+        required: true
+        type: choice
+        options:
+          - ipk
+          - apk
+          - both
       SOURCE:
         default: 'VIKINGYFY/immortalwrt'
         required: true
@@ -20,10 +29,8 @@ on:
         options:
           - VIKINGYFY/immortalwrt
           - immortalwrt/immortalwrt
-          - LiBwrt/openwrt-6.x
-          - qosmio/openwrt-ipq
       BRANCH:
-        default: 'main'
+        default: 'owrt'
         required: true
         type: string
       PACKAGE:
@@ -31,7 +38,7 @@ on:
         type: string
       TEST:
         description: '仅输出配置文件，不编译固件。'
-        default: 'true'
+        default: true
         required: true
         type: boolean
 
@@ -41,16 +48,32 @@ permissions: write-all
 #CI任务
 jobs:
   config:
-    name: ${{inputs.CONFIG}}
+    name: ${{inputs.CONFIG}}-${{matrix.FMT}}
+    strategy:
+      fail-fast: false
+      matrix:
+        FMT: ${{ inputs.PKG_FMT == 'both' && fromJSON('["IPK", "APK"]') || inputs.PKG_FMT == 'apk' && fromJSON('["APK"]') || fromJSON('["IPK"]') }}
     #调用公用编译核心WRT-CORE.yml
     uses: ./.github/workflows/WRT-CORE.yml
     with:
       #编译配置
       WRT_CONFIG: ${{inputs.CONFIG}}
+      #包管理格式 (IPK / APK)
+      WRT_FMT: ${{matrix.FMT}}
+      #设备标识
+      WRT_DEVICE: JDCloud_RE-CS-07
+      #自建软件源机型目录名
+      WRT_MIRROR_DIR: re-cs-07
+      #自建软件源根地址（默认使用占位域名，刷机后通过 set-mirror 命令替换真实域名）
+      WRT_MIRROR_URL: https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots
       #默认主题
       WRT_THEME: argon
       #默认主机名
       WRT_NAME: HWRT
+      #默认WIFI名称
+      WRT_SSID: HWRT
+      #默认WIFI密码
+      WRT_WORD: 12345678
       #默认地址
       WRT_IP: 192.168.88.1
       #默认密码，仅作提示，修改无用
@@ -64,4 +87,4 @@ jobs:
       #插件调整
       WRT_PACKAGE: ${{inputs.PACKAGE}}
       #仅输出配置文件
-      WRT_TEST: ${{inputs.TEST}}
+      WRT_TEST: ${{inputs.TEST || false}}

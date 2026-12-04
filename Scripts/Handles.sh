@@ -1,138 +1,74 @@
 #!/bin/bash
 
-PKG_PATH="$GITHUB_WORKSPACE/wrt/package/"
+#当前工作目录：./wrt/
+FEEDS_PATH="./feeds"
+PACKAGE_PATH="./package"
 
-#预置HomeProxy数据
-if [ -d *"homeproxy"* ]; then
+#修补命令统一入口：FIX <名称> <守卫路径> <命令...>
+FIX() {
+	local NAME=$1
+	local GUARD=$2
+	shift 2
+
+	[ -d "$GUARD" ] || [ -f "$GUARD" ] || return 0
+
 	echo " "
+	if "$@"; then
+		echo "$NAME has been fixed!"
+	else
+		echo "$NAME fix failed; continuing!"
+	fi
+}
 
-	HP_RULE="surge"
-	HP_PATH="homeproxy/root/etc/homeproxy"
-
-	rm -rf ./$HP_PATH/resources/*
-
-	git clone -q --depth=1 --single-branch --branch "release" "https://github.com/Loyalsoldier/surge-rules.git" ./$HP_RULE/
-	cd ./$HP_RULE/ && RES_VER=$(git log -1 --pretty=format:'%s' | grep -o "[0-9]*")
-
-	echo $RES_VER | tee china_ip4.ver china_ip6.ver china_list.ver gfw_list.ver
-	awk -F, '/^IP-CIDR,/{print $2 > "china_ip4.txt"} /^IP-CIDR6,/{print $2 > "china_ip6.txt"}' cncidr.txt
-	sed 's/^\.//g' direct.txt > china_list.txt ; sed 's/^\.//g' gfw.txt > gfw_list.txt
-	mv -f ./{china_*,gfw_list}.{ver,txt} ../$HP_PATH/resources/
-
-	cd .. && rm -rf ./$HP_RULE/
-
-	cd $PKG_PATH && echo "homeproxy date has been updated!"
+#关闭GnuTLS的TPM2自动探测，避免引入未声明的TSS2依赖导致编译失败
+GNUTLS_FILE="$FEEDS_PATH/packages/libs/gnutls/Makefile"
+if [ -f "$GNUTLS_FILE" ] && ! grep -Fq -- '--without-tpm2' "$GNUTLS_FILE"; then
+	FIX "gnutls" "$GNUTLS_FILE" sed -i '/package.mk/a CONFIGURE_ARGS += --without-tpm2' "$GNUTLS_FILE"
 fi
 
-#移除Shadowsocks组件
-PW_FILE=$(find ./ -maxdepth 3 -type f -wholename "*/luci-app-passwall/Makefile")
-if [ -f "$PW_FILE" ]; then
-	sed -i '/config PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev/,/x86_64/d' $PW_FILE
-	sed -i '/config PACKAGE_$(PKG_NAME)_INCLUDE_ShadowsocksR/,/default n/d' $PW_FILE
-	sed -i '/Shadowsocks_NONE/d; /Shadowsocks_Libev/d; /ShadowsocksR/d' $PW_FILE
-
-	cd $PKG_PATH && echo "passwall has been fixed!"
+#保持Argon原生默认蓝紫色(#5e72e4)，仅将登录背景替换为空白背景
+ARGON_BG_FILE=$(find "$PACKAGE_PATH" -type f -path "*/luci-theme-argon/htdocs/luci-static/argon/img/bg.webp" | head -1)
+if [ -n "$ARGON_BG_FILE" ] && [ -f "$ARGON_BG_FILE" ]; then
+	ARGON_DIR=$(dirname "$ARGON_BG_FILE")
+	if [ -f "$ARGON_DIR/blank.png" ]; then
+		FIX "theme-argon-bg" "$ARGON_BG_FILE" cp -f "$ARGON_DIR/blank.png" "$ARGON_BG_FILE"
+	fi
 fi
 
-SP_FILE=$(find ./ -maxdepth 3 -type f -wholename "*/luci-app-ssr-plus/Makefile")
-if [ -f "$SP_FILE" ]; then
-	sed -i '/default PACKAGE_$(PKG_NAME)_INCLUDE_Shadowsocks_Libev/,/libev/d' $SP_FILE
-	sed -i '/config PACKAGE_$(PKG_NAME)_INCLUDE_ShadowsocksR/,/x86_64/d' $SP_FILE
-	sed -i '/Shadowsocks_NONE/d; /Shadowsocks_Libev/d; /ShadowsocksR/d' $SP_FILE
-
-	cd $PKG_PATH && echo "ssr-plus has been fixed!"
+#将 WOL Ultra 从独立“管控(control)”一级菜单移回“服务(services)”菜单下，保持左侧菜单简洁一致
+WOLULTRA_MENU=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-wolultra/root/usr/share/luci/menu.d/luci-app-wolultra.json" | head -1)
+FIX_WOLULTRA_MENU() {
+	jq 'del(."admin/control") | ."admin/services/wolultra" = ."admin/control/wolultra" | del(."admin/control/wolultra")' \
+		"$WOLULTRA_MENU" > "${WOLULTRA_MENU}.tmp" && mv -f "${WOLULTRA_MENU}.tmp" "$WOLULTRA_MENU"
+	jq -e 'has("admin/services/wolultra") and (has("admin/control") | not)' "$WOLULTRA_MENU" >/dev/null
+}
+if [ -n "$WOLULTRA_MENU" ]; then
+	FIX "wolultra-menu" "$WOLULTRA_MENU" FIX_WOLULTRA_MENU
 fi
 
-#修改argon主题颜色
-ARGON_CSS_FILE=$(find ./ -type f -path "*/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css")
-if [ -f "$ARGON_CSS_FILE" ]; then
-	sed -i "s/#483d8b/#31a1a1/" $ARGON_CSS_FILE
-	cd $PKG_PATH && echo "Theme argon color has been fixed!"
-fi
+#修改natmapt菜单位置至“服务”（同步上游 VIKINGYFY）
+NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
+FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
 
-#修改argon主题背景为空白
-ARGON_BG_FILE=$(find ./ -type f -path "*/luci-theme-argon/htdocs/luci-static/argon/img/bg.webp" | head -1)
-if [ -f "$ARGON_BG_FILE" ]; then
-    ARGON_DIR=$(dirname "$ARGON_BG_FILE")
-    if [ -f "$ARGON_DIR/blank.png" ]; then
-        cp "$ARGON_DIR/blank.png" "$ARGON_BG_FILE"
-        cd $PKG_PATH && echo "Theme argon bg has been fixed!"
-    fi
-fi
+#修复Tailscale启动时强制改写 net.ipv4.conf.all.src_valid_mark=1 导致局域网分流/科学上网异常的问题（tailscale#19860）
+FIX_TAILSCALE_SRC_VALID_MARK() {
+	local TS_INIT="$FEEDS_PATH/packages/net/tailscale/files/tailscale.init"
+	local TS_CONF="$FEEDS_PATH/packages/net/tailscale/files/tailscale.conf"
 
-#修改qca-nss-drv启动顺序
-NSS_DRV="../feeds/nss_packages/qca-nss-drv/files/qca-nss-drv.init"
-if [ -f "$NSS_DRV" ]; then
-	echo " "
+	if [ -f "$TS_CONF" ] && ! grep -Fq "disable_src_valid_mark" "$TS_CONF"; then
+		printf "\n\toption disable_src_valid_mark '1'\n" >> "$TS_CONF"
+	fi
 
-	sed -i 's/START=.*/START=85/g' $NSS_DRV
+	if [ -f "$TS_INIT" ] && ! grep -Fq "TS_DEBUG_DISABLE_SRC_VALID_MARK" "$TS_INIT"; then
+		sed -i '/config_get fw_mode/a \  local disable_src_valid_mark\n  config_get_bool disable_src_valid_mark "settings" disable_src_valid_mark 1' "$TS_INIT"
+		sed -i '/procd_append_param env TS_NO_LOGS_NO_SUPPORT=true/a \  [ "$disable_src_valid_mark" = "1" ] \&\& procd_append_param env TS_DEBUG_DISABLE_SRC_VALID_MARK=1' "$TS_INIT"
+	fi
+	sh -n "$TS_INIT"
+}
+FIX "tailscale-src-valid-mark" "$FEEDS_PATH/packages/net/tailscale/files/tailscale.init" FIX_TAILSCALE_SRC_VALID_MARK
 
-	cd $PKG_PATH && echo "qca-nss-drv has been fixed!"
-fi
-
-#修改qca-nss-pbuf启动顺序
-NSS_PBUF="./kernel/mac80211/files/qca-nss-pbuf.init"
-if [ -f "$NSS_PBUF" ]; then
-	echo " "
-
-	sed -i 's/START=.*/START=86/g' $NSS_PBUF
-
-	cd $PKG_PATH && echo "qca-nss-pbuf has been fixed!"
-fi
-
-#修复TailScale配置文件冲突
-TS_FILE=$(find ../feeds/packages/ -maxdepth 3 -type f -wholename "*/tailscale/Makefile")
-if [ -f "$TS_FILE" ]; then
-	echo " "
-
-	sed -i '/\/files/d' $TS_FILE
-
-	cd $PKG_PATH && echo "tailscale has been fixed!"
-fi
-
-#修复Socat配置文件冲突
-SOCAT_FILE=$(find ../feeds/packages/ -maxdepth 3 -type f -wholename "*/socat/Makefile")
-if [ -f "$SOCAT_FILE" ]; then
-	sed -i '/\/files/d' $SOCAT_FILE
-	cd $PKG_PATH && echo "socat has been fixed!"
-fi
-
-#修复ddns日志无法滚动问题
-DDNS_OVERVIEW_FILE=$(find ./ ../feeds/luci/ -type f -path "*/luci-app-ddns/htdocs/luci-static/resources/view/ddns/overview.js")
-if [ -f "$DDNS_OVERVIEW_FILE" ]; then
-	sed -i "s/'textarea', { 'style': 'width:100%;/'textarea', { 'style': 'width:100%; overflow-y:auto;/" $DDNS_OVERVIEW_FILE
-	cd $PKG_PATH && echo "DDNS log display has been fixed!"
-fi
-
-#修复Rust编译失败
-RUST_FILE=$(find ../feeds/packages/ -maxdepth 3 -type f -wholename "*/rust/Makefile")
-if [ -f "$RUST_FILE" ]; then
-	echo " "
-
-	sed -i 's/ci-llvm=true/ci-llvm=false/g' $RUST_FILE
-
-	cd $PKG_PATH && echo "rust has been fixed!"
-fi
-
-#修复DiskMan编译失败
-DM_FILE="./luci-app-diskman/applications/luci-app-diskman/Makefile"
-if [ -f "$DM_FILE" ]; then
-	echo " "
-
-	sed -i 's/fs-ntfs/fs-ntfs3/g' $DM_FILE
-	sed -i '/ntfs-3g-utils /d' $DM_FILE
-
-	cd $PKG_PATH && echo "diskman has been fixed!"
-fi
-
-#修复luci-app-netspeedtest相关问题
-if [ -d *"luci-app-netspeedtest"* ]; then
-	echo " "
-
-	cd ./luci-app-netspeedtest/
-
-	sed -i '$a\exit 0' ./netspeedtest/files/99_netspeedtest.defaults
-	sed -i 's/ca-certificates/ca-bundle/g' ./speedtest-cli/Makefile
-
-	cd $PKG_PATH && echo "netspeedtest has been fixed!"
+#修复DDNS日志框无法纵向滚动问题
+DDNS_OVERVIEW_FILE=$(find "$PACKAGE_PATH" "$FEEDS_PATH/luci/" -type f -path "*/luci-app-ddns/htdocs/luci-static/resources/view/ddns/overview.js" 2>/dev/null | head -1)
+if [ -n "$DDNS_OVERVIEW_FILE" ]; then
+	FIX "ddns-log-scroll" "$DDNS_OVERVIEW_FILE" sed -i "s/'textarea', { 'style': 'width:100%;/'textarea', { 'style': 'width:100%; overflow-y:auto;/" "$DDNS_OVERVIEW_FILE"
 fi

@@ -1,9 +1,9 @@
+mkdir -p /etc/opkg
 cat << "EOF" > /etc/opkg/distfeeds.conf
-src/gz immortalwrt_base https://mirrors.pku.edu.cn/immortalwrt/releases/packages-24.10/aarch64_cortex-a53/base
-src/gz immortalwrt_luci https://mirrors.pku.edu.cn/immortalwrt/releases/packages-24.10/aarch64_cortex-a53/luci
-src/gz immortalwrt_packages https://mirrors.pku.edu.cn/immortalwrt/releases/packages-24.10/aarch64_cortex-a53/packages
-src/gz immortalwrt_routing https://mirrors.pku.edu.cn/immortalwrt/releases/packages-24.10/aarch64_cortex-a53/routing
-src/gz immortalwrt_telephony https://mirrors.pku.edu.cn/immortalwrt/releases/packages-24.10/aarch64_cortex-a53/telephony
+src/gz immortalwrt_kmods https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/targets/qualcommax/ipq60xx/packages
+src/gz immortalwrt_base https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/packages/aarch64_cortex-a53/re-cs-07/base
+src/gz immortalwrt_luci https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/packages/aarch64_cortex-a53/re-cs-07/luci
+src/gz immortalwrt_packages https://xxx.xxxx.xxx/mirror/open/Immortalwrt/snapshots/packages/aarch64_cortex-a53/re-cs-07/packages
 EOF
 # 注释掉 opkg.conf 中的签名检查选项
-sed -i 's/^option check_signature/#option check_signature/' /etc/opkg.conf
+sed -i 's/^option check_signature/#option check_signature/' /etc/opkg.conf 2>/dev/null || true

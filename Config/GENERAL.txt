@@ -1,85 +1,157 @@
-#科学插件调整
+# =========================================================
+# 1. 科学上网与 DNS 分流插件（内置 HomeProxy，其余编译为 =m 备用）
+# =========================================================
 CONFIG_PACKAGE_luci-app-homeproxy=y
 CONFIG_PACKAGE_luci-app-passwall2=m
-#增加插件
+# 锁定 xray-core 作为 =m 独立包随 passwall2 编译，避免默认 bool 选项将其打进固件本体
+# CONFIG_PACKAGE_luci-app-passwall2_Basic_Core_All is not set
+CONFIG_PACKAGE_luci-app-passwall2_Basic_Core_Xray=m
+CONFIG_PACKAGE_xray-core=m
+CONFIG_PACKAGE_luci-app-openclash=m
+CONFIG_PACKAGE_luci-app-nikki=m
+CONFIG_PACKAGE_luci-app-mosdns=m
+CONFIG_PACKAGE_luci-app-smartdns=m
+
+# =========================================================
+# 2. 编译集成进固件本体的常用应用 (=y)
+# =========================================================
 CONFIG_PACKAGE_luci-app-autoreboot=y
-CONFIG_PACKAGE_luci-app-gecoosac=n
-CONFIG_PACKAGE_luci-app-netspeedtest=n
-CONFIG_PACKAGE_luci-app-partexp=m
 CONFIG_PACKAGE_luci-app-samba4=y
-CONFIG_PACKAGE_luci-app-tailscale=y
+CONFIG_PACKAGE_luci-app-tailscale-community=y
 CONFIG_PACKAGE_luci-app-upnp=y
-CONFIG_PACKAGE_luci-app-wolplus=y
-#我添加的插件
+CONFIG_PACKAGE_luci-app-wolultra=y
 CONFIG_PACKAGE_luci-app-advancedplus=y
-CONFIG_PACKAGE_luci-app-cpufreq=m
 CONFIG_PACKAGE_luci-app-ddns=y
 CONFIG_PACKAGE_luci-app-onliner=y
 CONFIG_PACKAGE_luci-app-ttyd=y
 CONFIG_PACKAGE_luci-app-socat=y
 CONFIG_PACKAGE_luci-app-frpc=y
+CONFIG_PACKAGE_luci-app-ramfree=y
+CONFIG_PACKAGE_luci-app-uhttpd=y
+CONFIG_PACKAGE_luci-app-fullconenat-sonic=y
+CONFIG_PACKAGE_luci-app-qca-ppe-qos=y
+CONFIG_PACKAGE_luci-proto-openconnect=y
+CONFIG_PACKAGE_luci-proto-relay=y
+
+# =========================================================
+# 3. 仅编译出包、不集成进固件的扩展插件 (=m，按需在线或手动安装)
+# =========================================================
+CONFIG_PACKAGE_luci-app-argon-config=m
+CONFIG_PACKAGE_luci-app-diskmanager=m
+CONFIG_PACKAGE_luci-app-natmapt=m
+CONFIG_PACKAGE_stuntman-client=m
+CONFIG_PACKAGE_smartmontools=m
+CONFIG_PACKAGE_smartmontools-drivedb=m
+CONFIG_PACKAGE_luci-app-sqm=m
+CONFIG_PACKAGE_luci-app-partexp=m
+CONFIG_PACKAGE_luci-app-cpufreq=m
 CONFIG_PACKAGE_luci-app-acme=m
 CONFIG_PACKAGE_luci-app-cifs-mount=m
-CONFIG_PACKAGE_luci-app-gpoint=m
 CONFIG_PACKAGE_luci-app-p910nd=m
 CONFIG_PACKAGE_luci-app-usb-printer=m
-CONFIG_PACKAGE_luci-app-qbittorrent=n
 CONFIG_PACKAGE_luci-app-wechatpush=m
-CONFIG_PACKAGE_luci-proto-openconnect=y
 CONFIG_PACKAGE_luci-proto-vpnc=m
 CONFIG_PACKAGE_luci-proto-wireguard=m
-CONFIG_PACKAGE_luci-proto-qmi=m
-CONFIG_PACKAGE_luci-proto-mbim=m
-CONFIG_PACKAGE_luci-app-mosdns=m
 CONFIG_PACKAGE_luci-app-arpbind=m
 CONFIG_PACKAGE_luci-app-vlmcsd=m
-CONFIG_PACKAGE_luci-app-alist=n
-CONFIG_PACKAGE_luci-app-filemanager=n
 CONFIG_PACKAGE_luci-app-keepalived=m
-CONFIG_PACKAGE_luci-app-minidlna=n
 CONFIG_PACKAGE_luci-app-mwan3=m
-CONFIG_PACKAGE_luci-app-nfs=n
-CONFIG_PACKAGE_luci-app-nlbwmon=n
 CONFIG_PACKAGE_luci-app-lucky=m
 CONFIG_PACKAGE_luci-app-banip=m
 CONFIG_PACKAGE_luci-app-easytier=m
-CONFIG_PACKAGE_luci-app-ipsec-server=n
-CONFIG_PACKAGE_luci-app-ipsec-vpnd=n
-CONFIG_PACKAGE_luci-app-openclash=m
-CONFIG_PACKAGE_luci-app-passwall=n
-CONFIG_PACKAGE_luci-app-smartdns=m
-CONFIG_PACKAGE_luci-app-openvpn-client=m
-CONFIG_PACKAGE_luci-app-ramfree=y
 CONFIG_PACKAGE_luci-app-zerotier=m
-CONFIG_PACKAGE_luci-app-nikki=m
-CONFIG_PACKAGE_luci-app-uhttpd=y
-CONFIG_PACKAGE_luci-app-xupnpd=m
+
+# =========================================================
+# 4. 国内三大运营商（电信 / 联通 / 移动）IPTV 全场景支持包 (=m)
+# =========================================================
+# 组播 / FCC 快速换台 / RTSP 回看转 HTTP 单播（免机顶盒全屋看）
+CONFIG_PACKAGE_luci-app-rtp2httpd=m
+CONFIG_PACKAGE_rtp2httpd=m
 CONFIG_PACKAGE_luci-app-msd_lite=m
-#删除插件
+CONFIG_PACKAGE_msd_lite=m
+CONFIG_PACKAGE_luci-app-udpxy=m
+CONFIG_PACKAGE_udpxy=m
+CONFIG_PACKAGE_luci-app-xupnpd=m
+CONFIG_PACKAGE_xupnpd=m
+# 原装机顶盒组播透传（IPv4 IGMP & 移动 IPv6 MLD 双栈组播代理）
+CONFIG_PACKAGE_luci-app-omcproxy=m
+CONFIG_PACKAGE_omcproxy=m
+CONFIG_PACKAGE_igmpproxy=m
+CONFIG_PACKAGE_smcroute=m
+# 单线复用虚拟多 MAC、原装盒子 RTSP 回看 NAT 穿透、网桥二层过滤内核模块
+CONFIG_PACKAGE_kmod-macvlan=m
+CONFIG_PACKAGE_kmod-ipvlan=m
+CONFIG_PACKAGE_kmod-nf-nathelper-rtsp=m
+CONFIG_PACKAGE_kmod-nf-nathelper-extra=m
+CONFIG_PACKAGE_kmod-br-netfilter=m
+
+# =========================================================
+# 5. USB / PCIe 5G 移动通信模块管理全家桶 (QModem =m)
+# =========================================================
+CONFIG_PACKAGE_luci-proto-qmi=m
+CONFIG_PACKAGE_luci-proto-mbim=m
+CONFIG_PACKAGE_luci-app-gpoint=m
+CONFIG_PACKAGE_sms-forwarder=m
+CONFIG_PACKAGE_luci-app-qmodem=m
+CONFIG_PACKAGE_qmodem_INCLUDE_generic-qmi-wwan=y
+CONFIG_PACKAGE_qmodem_USING_NORMAL_QUECTEL_CM=y
+CONFIG_PACKAGE_qmodem_INCLUDE_ADD_QFIREHOSE_SUPPORT=y
+CONFIG_PACKAGE_qmodem_INCLUDE_ADD_PCI_SUPPORT=y
+CONFIG_PACKAGE_qmodem_GENERIC_MHI_PCIe_DRIVER=y
+CONFIG_PACKAGE_qmodem_INCLUDE_ADD_MTK_T7XX_SUPPORT=y
+CONFIG_PACKAGE_luci-app-qmodem-hc=m
+CONFIG_PACKAGE_luci-app-qmodem-mwan=m
+
+# =========================================================
+# 6. 明确剔除的无用插件与冗余 Feed (=n)
+# =========================================================
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
 CONFIG_PACKAGE_luci-app-wol=n
-#参数调整
+CONFIG_PACKAGE_luci-app-gecoosac=n
+CONFIG_PACKAGE_luci-app-netspeedtest=n
+CONFIG_PACKAGE_luci-app-qbittorrent=n
+CONFIG_PACKAGE_luci-app-alist=n
+CONFIG_PACKAGE_luci-app-filemanager=n
+CONFIG_PACKAGE_luci-app-minidlna=n
+CONFIG_PACKAGE_luci-app-nfs=n
+CONFIG_PACKAGE_luci-app-nlbwmon=n
+CONFIG_PACKAGE_luci-app-ipsec-server=n
+CONFIG_PACKAGE_luci-app-ipsec-vpnd=n
+CONFIG_FEED_video=n
+CONFIG_FEED_pon_drivers=n
+CONFIG_FEED_pon_userspace=n
+CONFIG_FEED_routing=n
+CONFIG_FEED_telephony=n
+
+# =========================================================
+# 7. 编译参数调整
+# =========================================================
 CONFIG_CCACHE=y
 CONFIG_DEVEL=y
 CONFIG_TARGET_MULTI_PROFILE=y
 CONFIG_TARGET_PER_DEVICE_ROOTFS=y
 CONFIG_TARGET_ROOTFS_INITRAMFS=n
-#内核调整
+
+# =========================================================
+# 8. 内核驱动模块调整 (=y)
+# =========================================================
 CONFIG_PACKAGE_kmod-bonding=y
 CONFIG_PACKAGE_kmod-dsa=y
+CONFIG_PACKAGE_kmod-dummy=y
 CONFIG_PACKAGE_kmod-fs-btrfs=y
 CONFIG_PACKAGE_kmod-fuse=y
 CONFIG_PACKAGE_kmod-inet-diag=y
 CONFIG_PACKAGE_kmod-inet-mptcp-diag=y
 CONFIG_PACKAGE_kmod-mtd-rw=y
 CONFIG_PACKAGE_kmod-netlink-diag=y
+CONFIG_PACKAGE_kmod-nf-nat=y
+CONFIG_PACKAGE_kmod-nf-nat6=y
 CONFIG_PACKAGE_kmod-nft-arp=y
 CONFIG_PACKAGE_kmod-nft-bridge=y
 CONFIG_PACKAGE_kmod-nft-connlimit=y
 CONFIG_PACKAGE_kmod-nft-core=y
 CONFIG_PACKAGE_kmod-nft-dup-inet=y
 CONFIG_PACKAGE_kmod-nft-fib=y
-CONFIG_PACKAGE_kmod-nft-fullcone=y
 CONFIG_PACKAGE_kmod-nft-nat=y
 CONFIG_PACKAGE_kmod-nft-netdev=y
 CONFIG_PACKAGE_kmod-nft-offload=y
@@ -93,7 +165,10 @@ CONFIG_PACKAGE_kmod-usb3=y
 CONFIG_PACKAGE_kmod-usb-audio=y
 CONFIG_PACKAGE_kmod-usb-core=y
 CONFIG_PACKAGE_kmod-usb-dwc3=y
+CONFIG_PACKAGE_kmod-usb-ehci=y
 CONFIG_PACKAGE_kmod-usb-net=y
+CONFIG_PACKAGE_kmod-usb-net-asix=y
+CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-eem=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y
 CONFIG_PACKAGE_kmod-usb-net-cdc-mbim=y
@@ -102,11 +177,10 @@ CONFIG_PACKAGE_kmod-usb-net-cdc-subset=y
 CONFIG_PACKAGE_kmod-usb-net-huawei-cdc-ncm=y
 CONFIG_PACKAGE_kmod-usb-net-ipheth=y
 CONFIG_PACKAGE_kmod-usb-net-qmi-wwan=y
-CONFIG_PACKAGE_kmod-usb-net-qmi-wwan-fibocom=y
-CONFIG_PACKAGE_kmod-usb-net-qmi-wwan-quectel=y
 CONFIG_PACKAGE_kmod-usb-net-rndis=y
 CONFIG_PACKAGE_kmod-usb-net-rtl8150=y
 CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
+CONFIG_PACKAGE_kmod-usb-net-sierrawireless=y
 CONFIG_PACKAGE_kmod-usb-ohci=y
 CONFIG_PACKAGE_kmod-usb-storage=y
 CONFIG_PACKAGE_kmod-usb-storage-extras=y
@@ -115,22 +189,34 @@ CONFIG_PACKAGE_kmod-usb-uhci=y
 CONFIG_PACKAGE_kmod-usb-xhci=y
 CONFIG_PACKAGE_kmod-veth=y
 CONFIG_PACKAGE_kmod-wireguard=y
-#组件调整
+
+# =========================================================
+# 9. 系统基础组件与常用命令行工具 (=y)
+# =========================================================
 CONFIG_PACKAGE_autocore=y
 CONFIG_PACKAGE_automount=y
+CONFIG_PACKAGE_bind-host=y
 CONFIG_PACKAGE_blkid=y
 CONFIG_PACKAGE_cfdisk=y
 CONFIG_PACKAGE_cgdisk=y
 CONFIG_PACKAGE_coremark=y
 CONFIG_PACKAGE_cpufreq=y
 CONFIG_PACKAGE_curl=y
+CONFIG_PACKAGE_ddns-scripts-cloudflare=y
+CONFIG_PACKAGE_ddns-scripts-dnspod=y
+CONFIG_PACKAGE_ddns-scripts-dnspod-com=y
+CONFIG_PACKAGE_ddns-scripts-dnspod-v3=y
 CONFIG_PACKAGE_dmesg=y
+CONFIG_PACKAGE_dnsmasq_full_ipset=y
+CONFIG_PACKAGE_exfat-fsck=y
+CONFIG_PACKAGE_exfat-mkfs=y
 CONFIG_PACKAGE_fdisk=y
+CONFIG_PACKAGE_fullconenat-sonic=y
 CONFIG_PACKAGE_gdisk=y
 CONFIG_PACKAGE_htop=y
 CONFIG_PACKAGE_iperf3-ssl=y
 CONFIG_PACKAGE_ip-full=y
-					   
+CONFIG_PACKAGE_jq=y
 CONFIG_PACKAGE_libimobiledevice=y
 CONFIG_PACKAGE_lsblk=y
 CONFIG_PACKAGE_luci-base=y
@@ -138,7 +224,6 @@ CONFIG_PACKAGE_luci-compat=y
 CONFIG_PACKAGE_luci-lib-base=y
 CONFIG_PACKAGE_luci-lib-ipkg=y
 CONFIG_PACKAGE_luci-lua-runtime=y
-CONFIG_PACKAGE_luci-proto-relay=y
 CONFIG_PACKAGE_mmc-utils=y
 CONFIG_PACKAGE_nand-utils=y
 CONFIG_PACKAGE_openssh-keygen=y
@@ -147,36 +232,10 @@ CONFIG_PACKAGE_openssl-util=y
 CONFIG_PACKAGE_proto-bonding=y
 CONFIG_PACKAGE_sfdisk=y
 CONFIG_PACKAGE_sgdisk=y
+CONFIG_PACKAGE_tcpdump=y
 CONFIG_PACKAGE_usb-modeswitch=y
 CONFIG_PACKAGE_usbmuxd=y
 CONFIG_PACKAGE_usbutils=y
-#我添加的组件
-CONFIG_PACKAGE_wget-ssl=y
-CONFIG_PACKAGE_jq=y
-CONFIG_PACKAGE_tcpdump=y
 CONFIG_PACKAGE_vim=y
-CONFIG_PACKAGE_ddns-scripts-dnspod=y
-CONFIG_PACKAGE_ddns-scripts-dnspod-v3=y
-CONFIG_PACKAGE_ddns-scripts-dnspod-com=y
-CONFIG_PACKAGE_ddns-scripts-cloudflare=y
-CONFIG_PACKAGE_bind-host=y
-CONFIG_PACKAGE_dnsmasq_full_ipset=y
-CONFIG_PACKAGE_xupnpd=m
-#CONFIG_PACKAGE_kmod-pcie_mhi=y
-#CONFIG_PACKAGE_kmod-qmi_wwan_f=y
-#CONFIG_PACKAGE_kmod-qmi_wwan_q=y
-#CONFIG_PACKAGE_kmod-qmi_wwan_s=y
-CONFIG_PACKAGE_sms-forwarder=m
-CONFIG_PACKAGE_luci-app-qmodem=m
-#CONFIG_PACKAGE_luci-app-qmodem_INCLUDE_vendor-qmi-wwan=y
-CONFIG_PACKAGE_luci-app-qmodem_INCLUDE_generic-qmi-wwan=y
-#CONFIG_PACKAGE_luci-app-qmodem_USE_TOM_CUSTOMIZED_QUECTEL_CM=y
-# CONFIG_PACKAGE_luci-app-qmodem_USING_QWRT_QUECTEL_CM_5G is not set
-CONFIG_PACKAGE_luci-app-qmodem_USING_NORMAL_QUECTEL_CM=y
-CONFIG_PACKAGE_luci-app-qmodem_INCLUDE_ADD_PCI_SUPPORT=y
-CONFIG_PACKAGE_luci-app-qmodem_INCLUDE_ADD_MTK_T7XX_SUPPORT=y
-CONFIG_PACKAGE_luci-app-qmodem_INCLUDE_ADD_QFIREHOSE_SUPPORT=y
-CONFIG_PACKAGE_luci-app-qmodem-hc=m
-CONFIG_PACKAGE_luci-app-qmodem-mwan=m
-#CONFIG_PACKAGE_luci-app-qmodem-sms=m
-#CONFIG_PACKAGE_luci-app-qmodem-ttl=m
+CONFIG_PACKAGE_wget-ssl=y
+CONFIG_PACKAGE_xz-utils=y

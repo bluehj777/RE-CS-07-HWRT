@@ -19,4 +19,9 @@ jobs:
         uses: actions/checkout@main
 
       - name: Cache Clean
-        run: gh cache delete --all
+        run: |
+          if [ -n "$(gh cache list --limit 1 --json id --jq '.[].id')" ]; then
+            gh cache delete --all
+          else
+            echo "No caches to delete."
+          fi
