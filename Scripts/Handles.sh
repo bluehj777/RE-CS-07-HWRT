@@ -151,3 +151,35 @@ FIX "dns-rebind-off" "$DHCP_CONF" sed -i "s/option rebind_protection[[:space:]]\
 # 12. 将“网络 -> 网络诊断”中的默认测试地址（Ping / 路由追踪 / DNS 查询）统一改为 www.baidu.com
 DIAG_JS="$FEEDS_PATH/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/diagnostics.js"
 FIX "network-diag-baidu" "$DIAG_JS" sed -i "s/'openwrt\.org'/'www.baidu.com'/g" "$DIAG_JS"
+
+# 13. 默认启用 UPnP IGD & PCP/NAT-PMP 服务，并将通告上下行速率置 0（自动读取真实 WAN 速率），一套配置通吃公网与大内网拨号
+UPNP_CONF=$(find "$PACKAGE_PATH" "$FEEDS_PATH/packages/" -type f -path "*/miniupnpd/files/upnpd.config" 2>/dev/null | head -1)
+FIX_UPNP_DEFAULTS() {
+	sed -i \
+		-e 's/option enabled[[:space:]]\+0/option enabled\t\t1/' \
+		-e 's/option download[[:space:]]\+[0-9]\+/option download\t\t0/' \
+		-e 's/option upload[[:space:]]\+[0-9]\+/option upload\t\t0/' \
+		"$UPNP_CONF"
+	grep -Eq 'option enabled[[:space:]]+1' "$UPNP_CONF" && grep -Eq 'option download[[:space:]]+0' "$UPNP_CONF"
+}
+if [ -n "$UPNP_CONF" ]; then
+	FIX "upnp-defaults" "$UPNP_CONF" FIX_UPNP_DEFAULTS
+fi
+
+# 14. 优化 frpc 菜单中英文名称：英文界面显示“frp Client”，中文界面显示“frp客户端”
+FRPC_MENU="$FEEDS_PATH/luci/applications/luci-app-frpc/root/usr/share/luci/menu.d/luci-app-frpc.json"
+FRPC_PO="$FEEDS_PATH/luci/applications/luci-app-frpc/po/zh_Hans/frpc.po"
+FIX_FRPC_MENU_NAME() {
+	jq '."admin/services/frp".title = "frp Client"' "$FRPC_MENU" > "${FRPC_MENU}.tmp" && mv -f "${FRPC_MENU}.tmp" "$FRPC_MENU"
+	jq -e '."admin/services/frp".title == "frp Client"' "$FRPC_MENU" >/dev/null
+	if [ -f "$FRPC_PO" ] && ! grep -Fq 'msgid "frp Client"' "$FRPC_PO"; then
+		printf '\nmsgid "frp Client"\nmsgstr "frp客户端"\n' >> "$FRPC_PO"
+	fi
+}
+FIX "frpc-menu-name" "$FRPC_MENU" FIX_FRPC_MENU_NAME
+
+# 15. 将 WOL Ultra 菜单的中文翻译由“超级网络唤醒”改为“网络唤醒”（英文 WOL Ultra 保持不变）
+WOLULTRA_PO=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-wolultra/po/zh_Hans/wolultra.po" 2>/dev/null | head -1)
+if [ -n "$WOLULTRA_PO" ]; then
+	FIX "wolultra-zh-name" "$WOLULTRA_PO" sed -i 's/msgstr "超级网络唤醒"/msgstr "网络唤醒"/g' "$WOLULTRA_PO"
+fi

@@ -157,13 +157,18 @@ find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js" -exec sed -i
 WRT_DATE_SHORT=$(echo "$WRT_DATE" | sed 's/\([0-9][0-9]\)\.\([0-9][0-9]\)\.\([0-9][0-9]\)-.*/20\1.\2.\3/')
 find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js" -exec sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ Build by bluehj $WRT_DATE_SHORT')/g" {} +
 
-# 精简 Argon 25.12 主题登录页底部与后台右下角页脚（ucode .ut 模板），仅显示编译日期并移除版本号与 Lua 兼容提示
-ARGON_FOOTER_FILES=$(find ./package/ -path "*/luci-theme-argon/*" \( -name "footer.ut" -o -name "footer_login.ut" \) -type f 2>/dev/null)
-if [ -n "$ARGON_FOOTER_FILES" ]; then
-	for UT_FILE in $ARGON_FOOTER_FILES; do
-		sed -i '/Powered by/,/{% endif %}/c\\t\t\t\tPowered by ImmortalWrt \/ Build by bluehj '"$WRT_DATE_SHORT" "$UT_FILE"
-	done
-	echo "Argon 25.12 ucode footer templates have been simplified!"
+# 精简 Argon 25.12 主题页脚（ucode .ut 模板）：
+# - 登录页底部 (footer_login.ut)：仅显示清爽编译日期（不含 Lua 提示）
+# - 登录后右下角 (footer.ut)：显示编译日期并保留原版“Lua 兼容模式激活”提示
+ARGON_LOGIN_FOOTER=$(find ./package/ -path "*/luci-theme-argon/*" -name "footer_login.ut" -type f 2>/dev/null | head -1)
+if [ -n "$ARGON_LOGIN_FOOTER" ]; then
+	sed -i '/Powered by/,/{% endif %}/c\\t\tPowered by ImmortalWrt \/ Build by bluehj '"$WRT_DATE_SHORT" "$ARGON_LOGIN_FOOTER"
+	echo "Argon login footer has been simplified!"
+fi
+ARGON_MAIN_FOOTER=$(find ./package/ -path "*/luci-theme-argon/*" -name "footer.ut" -type f 2>/dev/null | head -1)
+if [ -n "$ARGON_MAIN_FOOTER" ]; then
+	sed -i '/Powered by/,/{{ version\.distrevision }})<\/a>/c\\t\t\t\tPowered by ImmortalWrt \/ Build by bluehj '"$WRT_DATE_SHORT" "$ARGON_MAIN_FOOTER"
+	echo "Argon main footer has been simplified (keeping Lua compatibility indicator)!"
 fi
 
 #带WIFI机型的默认SSID与密码设置（无WIFI机型自动跳过，方便作为其他机型模板复用）
@@ -226,11 +231,15 @@ else
 	echo "IPK package management has been enabled!"
 fi
 
-#修改 uhttpd 默认证书密钥长度为 1024 bits
+# 定制 uHTTPd 默认参数：开启 HTTP(80)+HTTPS(443) 双栈监听但不强制跳转、取消私网过滤、采用 RSA 2048 位自签名证书
 uhttpd_config_file="./package/network/services/uhttpd/files/uhttpd.config"
 if [ -f "$uhttpd_config_file" ]; then
-	sed -i 's/option bits\t\t256/option bits\t\t1024/' "$uhttpd_config_file"
-	if grep -q "option bits.*1024" "$uhttpd_config_file"; then
-		echo "The length of the uhttpd key has been successfully changed to 1024 bits"
-	fi
+	sed -i \
+		-e 's/^[[:space:]]*#[[:space:]]*list listen_https[[:space:]]\+0\.0\.0\.0:443/\tlist listen_https\t0.0.0.0:443/' \
+		-e 's/^[[:space:]]*#[[:space:]]*list listen_https[[:space:]]\+\[::\]:443/\tlist listen_https\t[::]:443/' \
+		-e 's/option rfc1918_filter[[:space:]]\+1/option rfc1918_filter 0/' \
+		-e 's/option key_type[[:space:]]\+ec/option key_type\t\trsa/' \
+		-e 's/option bits[[:space:]]\+256/option bits\t\t2048/' \
+		"$uhttpd_config_file"
+	echo "uHTTPd defaults updated: HTTPS 443 enabled (non-forced), rfc1918_filter=0, RSA 2048 bits!"
 fi
