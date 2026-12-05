@@ -54,8 +54,13 @@ MAKE
 						echo "${MIRROR_BASE}/packages/${WRT_ARCH}/${MIRROR_SUBDIR}/apk/${FEED}/packages.adb"
 					done
 					echo 'EOF'
+					# 为 APK 固件补充官方稳定版 packages-25.12 纯用户态软件源（不挂 kmods，ABI 与 OpenSSL 3.5 一致，随时补装冷门小工具）
+					echo 'cat << "EOF" > /etc/apk/repositories.d/customfeeds.list'
+					echo '# ImmortalWrt 25.12 官方国内镜像纯用户态补充源（仅用于按需安装自建源未收录的小工具，不含内核模块）'
+					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/packages/packages.adb"
+					echo 'EOF'
 				} >> "$DEFAULT_CN_FILE"
-				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk) into 99-default-settings-chinese!"
+				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk + official 25.12 packages) into 99-default-settings-chinese!"
 			else
 				{
 					echo 'mkdir -p /etc/opkg'
@@ -65,9 +70,16 @@ MAKE
 						echo "src/gz immortalwrt_${FEED} ${MIRROR_BASE}/packages/${WRT_ARCH}/${MIRROR_SUBDIR}/${FEED}"
 					done
 					echo 'EOF'
+					# 为 IPK 固件在 customfeeds.conf 中以注释形式预留官方 24.10 纯用户态源备忘（避免跨版本误升级 OpenSSL 3.5 底层库）
+					echo 'if [ -f /etc/opkg/customfeeds.conf ] && ! grep -Fq "immortalwrt_2410_packages" /etc/opkg/customfeeds.conf; then'
+					echo '	cat << "EOF" >> /etc/opkg/customfeeds.conf'
+					echo '# 备选：ImmortalWrt 24.10 官方国内镜像纯用户态源（取消注释可临时装纯脚本小工具，切勿用于升级系统底层库）'
+					echo "# src/gz immortalwrt_2410_packages https://mirrors.vsean.net/openwrt/releases/packages-24.10/${WRT_ARCH}/packages"
+					echo 'EOF'
+					echo 'fi'
 					echo "sed -i 's/^option check_signature/#option check_signature/' /etc/opkg.conf 2>/dev/null || true"
 				} >> "$DEFAULT_CN_FILE"
-				echo "Injected custom IPK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR) into 99-default-settings-chinese!"
+				echo "Injected custom IPK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR + commented 24.10 fallback) into 99-default-settings-chinese!"
 			fi
 		elif [[ "${WRT_FMT^^}" != "APK" ]] && [ -f "$GITHUB_WORKSPACE/Scripts/patches/99-default-settings-chinese" ]; then
 			# 兜底逻辑：当未传入 WRT_MIRROR_URL 且为 IPK 模式时，追加静态补丁模板
@@ -145,13 +157,13 @@ find ./feeds/luci/modules/luci-mod-system/ -type f -name "flash.js" -exec sed -i
 WRT_DATE_SHORT=$(echo "$WRT_DATE" | sed 's/\([0-9][0-9]\)\.\([0-9][0-9]\)\.\([0-9][0-9]\)-.*/20\1.\2.\3/')
 find ./feeds/luci/modules/luci-mod-status/ -type f -name "10_system.js" -exec sed -i "s/(\(luciversion || ''\))/(\1) + (' \/ Build by bluehj $WRT_DATE_SHORT')/g" {} +
 
-#修改Argon主题页脚署名
-ARGON_HTM_FILES=$(find ./package/ -path "*/luci-theme-argon/*" -name "*.htm" -type f 2>/dev/null)
-if [ -n "$ARGON_HTM_FILES" ]; then
-	for HTM_FILE in $ARGON_HTM_FILES; do
-		sed -i '/<a class="luci-link".*Powered by.*<\/a>/,/<%= ver\.distversion %>/c\\t\tPowered by ImmortalWrt / Build by bluehj '"$WRT_DATE_SHORT" "$HTM_FILE" 2>/dev/null
+# 精简 Argon 25.12 主题登录页底部与后台右下角页脚（ucode .ut 模板），仅显示编译日期并移除版本号与 Lua 兼容提示
+ARGON_FOOTER_FILES=$(find ./package/ -path "*/luci-theme-argon/*" \( -name "footer.ut" -o -name "footer_login.ut" \) -type f 2>/dev/null)
+if [ -n "$ARGON_FOOTER_FILES" ]; then
+	for UT_FILE in $ARGON_FOOTER_FILES; do
+		sed -i '/Powered by/,/{% endif %}/c\\t\t\t\tPowered by ImmortalWrt \/ Build by bluehj '"$WRT_DATE_SHORT" "$UT_FILE"
 	done
-	echo "Argon theme footer has been modified!"
+	echo "Argon 25.12 ucode footer templates have been simplified!"
 fi
 
 #带WIFI机型的默认SSID与密码设置（无WIFI机型自动跳过，方便作为其他机型模板复用）

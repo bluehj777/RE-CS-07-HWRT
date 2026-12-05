@@ -343,17 +343,20 @@ jobs:
               echo "WRT_MODS=$WRT_MODS"
             } >> "$GITHUB_ENV"
 
-            # 复制固件镜像文件至 upload 目录（在文件名前附加 ipk-/apk- 标识防混淆）
+            # 复制固件镜像文件至 upload 目录（在文件名前附加 ipk-/apk- 标识，并将下划线 _ 统一替换为短横线 -）
             for FILE in ./bin/targets/*/*/*; do
               [ -f "$FILE" ] || continue
               BASENAME=$(basename "$FILE")
               case "$BASENAME" in
                 *.buildinfo|profiles.json) continue ;;
-                sha256sums|*.manifest)
+                sha256sums)
+                  sed "s/\*immortalwrt-/*immortalwrt-${WRT_FMT_LOWER}-/g; s/_/-/g" "$FILE" > "./upload/${WRT_FMT_LOWER}-${BASENAME}"
+                  ;;
+                *.manifest)
                   cp -f "$FILE" "./upload/${WRT_FMT_LOWER}-${BASENAME}"
                   ;;
                 *)
-                  NEW_NAME=$(echo "$BASENAME" | sed "s/^immortalwrt-/immortalwrt-${WRT_FMT_LOWER}-/")
+                  NEW_NAME=$(echo "$BASENAME" | sed "s/^immortalwrt-/immortalwrt-${WRT_FMT_LOWER}-/; s/_/-/g")
                   cp -f "$FILE" "./upload/$NEW_NAME"
                   ;;
               esac

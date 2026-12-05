@@ -26,15 +26,13 @@ CONFIG_PACKAGE_luci-app-smartdns=m
 CONFIG_PACKAGE_luci-app-autoreboot=y
 CONFIG_PACKAGE_luci-app-samba4=y
 CONFIG_PACKAGE_luci-app-tailscale-community=y
-# UPnP 自动端口映射、WOL Ultra 网络唤醒、系统高级设置、DDNS 动态域名
+# UPnP 自动端口映射、WOL Ultra 网络唤醒、DDNS 动态域名
 CONFIG_PACKAGE_luci-app-upnp=y
 CONFIG_PACKAGE_luci-app-wolultra=y
-CONFIG_PACKAGE_luci-app-advancedplus=y
 CONFIG_PACKAGE_luci-app-ddns=y
-# 在线终端设备监控、TTYD 网页终端、Socat 端口转发、FRP 内网穿透客户端、释放内存、uHTTPd 管理
+# 在线终端设备监控、TTYD 网页终端（默认关闭，按需网页启用）、FRP 内网穿透客户端、释放内存、uHTTPd 管理
 CONFIG_PACKAGE_luci-app-onliner=y
 CONFIG_PACKAGE_luci-app-ttyd=y
-CONFIG_PACKAGE_luci-app-socat=y
 CONFIG_PACKAGE_luci-app-frpc=y
 CONFIG_PACKAGE_luci-app-ramfree=y
 CONFIG_PACKAGE_luci-app-uhttpd=y
@@ -48,8 +46,10 @@ CONFIG_PACKAGE_luci-proto-relay=y
 # =========================================================
 # 3. 仅编译出包、不集成进固件的扩展插件 (=m，上传至自建镜像源按需安装)
 # =========================================================
-# Argon 主题配置器、磁盘管理与 S.M.A.R.T. 健康监测、分区扩容、CPU 频率调节
+# Argon 主题配置器、进阶设置、Socat 端口转发、磁盘管理与 S.M.A.R.T. 健康监测、分区扩容、CPU 频率调节
 CONFIG_PACKAGE_luci-app-argon-config=m
+CONFIG_PACKAGE_luci-app-advancedplus=m
+CONFIG_PACKAGE_luci-app-socat=m
 CONFIG_PACKAGE_luci-app-diskmanager=m
 CONFIG_PACKAGE_luci-app-natmapt=m
 CONFIG_PACKAGE_stuntman-client=m

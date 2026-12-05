@@ -97,3 +97,57 @@ DDNS_OVERVIEW_FILE=$(find "$PACKAGE_PATH" "$FEEDS_PATH/luci/" -type f -path "*/l
 if [ -n "$DDNS_OVERVIEW_FILE" ]; then
 	FIX "ddns-log-scroll" "$DDNS_OVERVIEW_FILE" sed -i "s/'textarea', { 'style': 'width:100%;/'textarea', { 'style': 'width:100%; overflow-y:auto;/" "$DDNS_OVERVIEW_FILE"
 fi
+
+# 8. 将“重启(Reboot)”从“系统”子菜单提级至左侧一级主菜单，并排在“退出(order:999)”正上方(order:990)
+# 同时为 Argon 主题侧栏补齐一级菜单项 Reboot 的图标样式，且标记 firstchild_ineligible 防止默认跳转至重启页
+SYS_MENU_FILE="$FEEDS_PATH/luci/modules/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json"
+FIX_REBOOT_MENU() {
+	jq '."admin/reboot" = (."admin/system/reboot" + {"order": 990, "firstchild_ineligible": true}) | del(."admin/system/reboot")' \
+		"$SYS_MENU_FILE" > "${SYS_MENU_FILE}.tmp" && mv -f "${SYS_MENU_FILE}.tmp" "$SYS_MENU_FILE"
+	jq -e 'has("admin/reboot") and (has("admin/system/reboot") | not)' "$SYS_MENU_FILE" >/dev/null
+
+	local ARGON_CSS
+	ARGON_CSS=$(find "$PACKAGE_PATH" -type f -path "*/luci-theme-argon/htdocs/luci-static/argon/css/cascade.css" 2>/dev/null | head -1)
+	if [ -n "$ARGON_CSS" ] && ! grep -Fq 'data-title="Reboot"' "$ARGON_CSS"; then
+		cat << 'EOF' >> "$ARGON_CSS"
+
+/* 一级主菜单“重启”项专属图标与醒目配色 */
+.main .main-left .nav li a[data-title="Reboot"]::before,
+.main .main-left .nav li .food[data-title="Reboot"]::before {
+  content: "\e912";
+  color: #f5365c;
+}
+EOF
+	fi
+}
+FIX "reboot-top-menu" "$SYS_MENU_FILE" FIX_REBOOT_MENU
+
+# 9. 将“系统 -> 终端 (ttyd)”默认设为不启动（option enable '0'），按需在网页勾选启用，提升安全性
+TTYD_CONF="$FEEDS_PATH/packages/utils/ttyd/files/ttyd.config"
+FIX_TTYD_DISABLE() {
+	if ! grep -Eq "option[[:space:]]+enable" "$TTYD_CONF"; then
+		sed -i "/^config ttyd/a \\\toption enable '0'" "$TTYD_CONF"
+	else
+		sed -i "s/option enable.*/option enable '0'/" "$TTYD_CONF"
+	fi
+	grep -Eq "option enable '0'" "$TTYD_CONF"
+}
+FIX "ttyd-default-disable" "$TTYD_CONF" FIX_TTYD_DISABLE
+
+# 10. 精简 HomeProxy“服务状态”页连通性测试列表：仅保留“百度”和“Google”两项
+HP_STATUS_JS=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-homeproxy/htdocs/luci-static/resources/view/homeproxy/status.js" 2>/dev/null | head -1)
+FIX_HOMEPROXY_TEST_SITES() {
+	sed -i "/type: 'bilibili'/d; /type: 'jd'/d; /type: 'github'/d; /type: 'youtube'/d" "$HP_STATUS_JS"
+	grep -Fq "type: 'baidu'" "$HP_STATUS_JS" && grep -Fq "type: 'google'" "$HP_STATUS_JS" && ! grep -Fq "type: 'bilibili'" "$HP_STATUS_JS"
+}
+if [ -n "$HP_STATUS_JS" ]; then
+	FIX "homeproxy-test-sites" "$HP_STATUS_JS" FIX_HOMEPROXY_TEST_SITES
+fi
+
+# 11. 默认取消勾选 DNS“重绑定保护”(rebind_protection=0)，避免解析企业/内网私网 IP 域名时被丢弃
+DHCP_CONF="./package/network/services/dnsmasq/files/dhcp.conf"
+FIX "dns-rebind-off" "$DHCP_CONF" sed -i "s/option rebind_protection[[:space:]]\+1/option rebind_protection 0/" "$DHCP_CONF"
+
+# 12. 将“网络 -> 网络诊断”中的默认测试地址（Ping / 路由追踪 / DNS 查询）统一改为 www.baidu.com
+DIAG_JS="$FEEDS_PATH/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/diagnostics.js"
+FIX "network-diag-baidu" "$DIAG_JS" sed -i "s/'openwrt\.org'/'www.baidu.com'/g" "$DIAG_JS"
