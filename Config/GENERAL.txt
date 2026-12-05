@@ -39,9 +39,8 @@ CONFIG_PACKAGE_luci-app-uhttpd=y
 # SONiC 高性能全锥形 NAT (FullCone) 与高通 PPE 硬件队列管理 (QoS) 界面
 CONFIG_PACKAGE_luci-app-fullconenat-sonic=y
 CONFIG_PACKAGE_luci-app-qca-ppe-qos=y
-# OpenConnect VPN 协议与中继桥接协议支持
+# OpenConnect VPN 协议支持
 CONFIG_PACKAGE_luci-proto-openconnect=y
-CONFIG_PACKAGE_luci-proto-relay=y
 
 # =========================================================
 # 3. 仅编译出包、不集成进固件的扩展插件 (=m，上传至自建镜像源按需安装)
@@ -58,13 +57,16 @@ CONFIG_PACKAGE_smartmontools-drivedb=m
 CONFIG_PACKAGE_luci-app-sqm=m
 CONFIG_PACKAGE_luci-app-partexp=m
 CONFIG_PACKAGE_luci-app-cpufreq=m
-# ACME 自动证书、CIFS 远程挂载、USB 网络打印服务、微信/消息推送
+# ACME 自动证书、CIFS 远程挂载、USB 网络打印服务、微信/消息推送、苹果 USB 共享网络组件
 CONFIG_PACKAGE_luci-app-acme=m
 CONFIG_PACKAGE_luci-app-cifs-mount=m
 CONFIG_PACKAGE_luci-app-p910nd=m
 CONFIG_PACKAGE_luci-app-usb-printer=m
 CONFIG_PACKAGE_luci-app-wechatpush=m
-# VPNC / WireGuard 协议、ARP 绑定、KMS 激活、高可用双机热备、MWAN3 多线负载均衡
+CONFIG_PACKAGE_usbmuxd=m
+CONFIG_PACKAGE_libimobiledevice=m
+# 中继桥接 / VPNC / WireGuard 协议、ARP 绑定、KMS 激活、高可用双机热备、MWAN3 多线负载均衡
+CONFIG_PACKAGE_luci-proto-relay=m
 CONFIG_PACKAGE_luci-proto-vpnc=m
 CONFIG_PACKAGE_luci-proto-wireguard=m
 CONFIG_PACKAGE_luci-app-arpbind=m
@@ -239,8 +241,7 @@ CONFIG_PACKAGE_htop=y
 CONFIG_PACKAGE_iperf3-ssl=y
 CONFIG_PACKAGE_ip-full=y
 CONFIG_PACKAGE_jq=y
-# 苹果 iOS USB 网络共享支持 (usbmuxd / libimobiledevice) 与磁盘/闪存分区工具
-CONFIG_PACKAGE_libimobiledevice=y
+# 磁盘/闪存分区工具与核心 LuCI 运行时组件
 CONFIG_PACKAGE_lsblk=y
 CONFIG_PACKAGE_luci-base=y
 CONFIG_PACKAGE_luci-compat=y
@@ -257,7 +258,6 @@ CONFIG_PACKAGE_sfdisk=y
 CONFIG_PACKAGE_sgdisk=y
 CONFIG_PACKAGE_tcpdump=y
 CONFIG_PACKAGE_usb-modeswitch=y
-CONFIG_PACKAGE_usbmuxd=y
 CONFIG_PACKAGE_usbutils=y
 CONFIG_PACKAGE_vim=y
 CONFIG_PACKAGE_wget-ssl=y
