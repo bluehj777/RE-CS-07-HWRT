@@ -5,10 +5,11 @@
 name: Cache-Clean
 
 on:
-  schedule:
-    # 定时执行：UTC 时间每周一 18:00（即北京时间每周二凌晨 02:00）
-    - cron: 0 18 * * 1
-  # 支持手动触发立即清空缓存
+  # 定时清理计划（已注释关闭，避免自动清空可用编译缓存；如需定期重建可取消下方注释）
+  #schedule:
+  #  # UTC 时间每周一 18:00（即北京时间每周二凌晨 02:00）
+  #  - cron: 0 18 * * 1
+  # 仅支持手动触发清空缓存
   workflow_dispatch:
 
 permissions: write-all
