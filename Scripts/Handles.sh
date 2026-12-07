@@ -141,6 +141,38 @@ FIX_TTYD_DISABLE() {
 }
 FIX "ttyd-default-disable" "$TTYD_CONF" FIX_TTYD_DISABLE
 
+# 9.1 修复 ttyd 1.7.7 搭配 libwebsockets 5.1.0 启动绑定端口后立即退出的上游 Bug（openwrt/packages#31418 / tsl0922/ttyd#1589）
+# 原理：libwebsockets 5.1 对外部 libuv 循环执行 lws_service() 仅跑一轮即返回，改为直接调用 uv_run(server->loop, UV_RUN_DEFAULT) 恢复阻塞监听
+# 守卫：仅当 ttyd 版本为 1.7.7 且上游 patches 目录尚未包含 uv_run 修复补丁时才注入，避免未来上游合入修复后冲突
+TTYD_PKG_DIR="$FEEDS_PATH/packages/utils/ttyd"
+FIX_TTYD_LWS51() {
+	local TTYD_MK="$TTYD_PKG_DIR/Makefile"
+	local TTYD_PATCH_DIR="$TTYD_PKG_DIR/patches"
+	local TTYD_PATCH="$TTYD_PATCH_DIR/101-fix-libwebsockets-5.1-event-loop.patch"
+
+	grep -Fq "PKG_VERSION:=1.7.7" "$TTYD_MK" || return 0
+	if [ -d "$TTYD_PATCH_DIR" ] && grep -Rqs "uv_run(server->loop, UV_RUN_DEFAULT)" "$TTYD_PATCH_DIR"; then
+		return 0
+	fi
+
+	mkdir -p "$TTYD_PATCH_DIR"
+	cat << 'EOF' > "$TTYD_PATCH"
+--- a/src/server.c
++++ b/src/server.c
+@@ -610,7 +610,7 @@ int main(int argc, char **argv) {
+     uv_signal_start(&signals[i], signal_cb, sig_nums[i]);
+   }
+ 
+-  lws_service(context, 0);
++  uv_run(server->loop, UV_RUN_DEFAULT);
+ 
+   for (int i = 0; i < sig_count; i++) {
+     uv_signal_stop(&signals[i]);
+EOF
+	[ -s "$TTYD_PATCH" ]
+}
+FIX "ttyd-lws-5.1-loop" "$TTYD_PKG_DIR/Makefile" FIX_TTYD_LWS51
+
 # 10. 精简 HomeProxy“服务状态”页连通性测试列表：仅保留“百度”和“Google”两项
 HP_STATUS_JS=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-homeproxy/htdocs/luci-static/resources/view/homeproxy/status.js" 2>/dev/null | head -1)
 FIX_HOMEPROXY_TEST_SITES() {
