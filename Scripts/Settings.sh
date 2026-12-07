@@ -54,13 +54,15 @@ MAKE
 						echo "${MIRROR_BASE}/packages/${WRT_ARCH}/${MIRROR_SUBDIR}/apk/${FEED}/packages.adb"
 					done
 					echo 'EOF'
-					# 为 APK 固件补充官方稳定版 packages-25.12 纯用户态软件源（不挂 kmods，ABI 与 OpenSSL 3.5 一致，随时补装冷门小工具）
+					# 为 APK 固件补充官方稳定版 packages-25.12 补充源（base / luci / packages，不挂 kmods，ABI 与 OpenSSL 3.5 一致，随时补装冷门小工具；安装时加 --allow-untrusted，切勿执行 apk upgrade）
 					echo 'cat << "EOF" > /etc/apk/repositories.d/customfeeds.list'
-					echo '# ImmortalWrt 25.12 官方国内镜像纯用户态补充源（仅用于按需安装自建源未收录的小工具，不含内核模块）'
+					echo '# ImmortalWrt 25.12 官方国内镜像补充源（base / luci / packages，不含内核模块；安装时需加 --allow-untrusted，切勿执行 apk upgrade）'
+					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/base/packages.adb"
+					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/luci/packages.adb"
 					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/packages/packages.adb"
 					echo 'EOF'
 				} >> "$DEFAULT_CN_FILE"
-				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk + official 25.12 packages) into 99-default-settings-chinese!"
+				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk + official 25.12 base/luci/packages) into 99-default-settings-chinese!"
 			else
 				{
 					echo 'mkdir -p /etc/opkg'
