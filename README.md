@@ -29,7 +29,7 @@
   - 左侧主菜单固定为清爽结构，并将 **「重启」提级至一级主菜单（「退出」正上方）**
   - 统一规范服务菜单中英文命名（如 `frp Client` / `frp 客户端`、`WOL Ultra` / `网络唤醒`）
 - **关键服务调优**：
-  - **Tailscale 防断流保护**：底层默认注入 `TS_DEBUG_DISABLE_SRC_VALID_MARK=1`，防止 Tailscale 篡改 `src_valid_mark` 内核参数导致局域网透明代理/分流失效（`tailscale#19860`）
+  - **Tailscale 防断流保护**：底层默认注入 `TS_DEBUG_DISABLE_SRC_VALID_MARK=1` 防止篡改 `src_valid_mark`（`tailscale#19860`），同时默认勾选禁用防火墙配置（`disable_fw_config='1'` / `--netfilter-mode=off`），避免大内网 CGNAT（`100.64.0.0/10`）环境下拦截路由器本机透明代理流量
   - **UPnP 双场景自适应**：默认开启 UPnP IGD & PCP/NAT-PMP，动态读取真实 WAN 速率，兼顾公网拨号与大内网/二级路由环境
   - **安全与网络细节**：网页终端 `ttyd` 默认关闭（按需网页勾选即开）；默认关闭 DNS 重绑定保护以兼容企业私网 DNS；网络诊断默认地址设为 `www.baidu.com`；HomeProxy 连通性检测精简为百度与 Google
 

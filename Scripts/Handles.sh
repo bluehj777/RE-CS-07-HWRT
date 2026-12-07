@@ -74,14 +74,21 @@ fi
 NATMAPT_FILE="$PACKAGE_PATH/luci-app-natmapt/root/usr/share/luci/menu.d/luci-app-natmap.json"
 FIX "natmapt" "$NATMAPT_FILE" sed -i "s/network/services/g" "$NATMAPT_FILE"
 
-# 6. 修复 Tailscale 启动时强行设置 net.ipv4.conf.all.src_valid_mark=1 导致局域网透明代理/科学上网分流失效的已知问题（tailscale#19860）
-# 原理：在默认 UCI 配置中开启 disable_src_valid_mark='1'，并在 procd 启动脚本中注入官方环境变量 TS_DEBUG_DISABLE_SRC_VALID_MARK=1
+# 6. 修复 Tailscale 与透明代理/科学上网共存的两项兼容性问题：
+#   (1) 避免 Tailscale 启动时强行设置 net.ipv4.conf.all.src_valid_mark=1 导致局域网分流失效（tailscale#19860）
+#   (2) 默认启用 disable_fw_config='1'（对应 LuCI“禁用防火墙配置”/--netfilter-mode=off），避免运营商大内网 CGNAT（100.64.0.0/10）下
+#       Tailscale 的 ts-input 规则误拦截路由器本机经 HomeProxy / sing-box 透明代理重定向的流量
 FIX_TAILSCALE_SRC_VALID_MARK() {
 	local TS_INIT="$FEEDS_PATH/packages/net/tailscale/files/tailscale.init"
 	local TS_CONF="$FEEDS_PATH/packages/net/tailscale/files/tailscale.conf"
 
-	if [ -f "$TS_CONF" ] && ! grep -Fq "disable_src_valid_mark" "$TS_CONF"; then
-		printf "\n\toption disable_src_valid_mark '1'\n" >> "$TS_CONF"
+	if [ -f "$TS_CONF" ]; then
+		if ! grep -Fq "disable_src_valid_mark" "$TS_CONF"; then
+			printf "\n\toption disable_src_valid_mark '1'\n" >> "$TS_CONF"
+		fi
+		if ! grep -Fq "disable_fw_config" "$TS_CONF"; then
+			printf "\toption disable_fw_config '1'\n" >> "$TS_CONF"
+		fi
 	fi
 
 	if [ -f "$TS_INIT" ] && ! grep -Fq "TS_DEBUG_DISABLE_SRC_VALID_MARK" "$TS_INIT"; then
