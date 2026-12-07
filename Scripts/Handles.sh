@@ -173,10 +173,17 @@ EOF
 }
 FIX "ttyd-lws-5.1-loop" "$TTYD_PKG_DIR/Makefile" FIX_TTYD_LWS51
 
-# 10. 精简 HomeProxy“服务状态”页连通性测试列表：仅保留“百度”和“Google”两项
+# 10. 优化 HomeProxy“服务状态”页连通性测试：
+#   (1) 精简测试列表，仅保留“百度”和“Google”两项
+#   (2) 为后端检测命令 curl 强制加上 -4，避免开启 IPv6 支持（供本机 DDNS 使用）但代理节点仅支持 IPv4 出口时页面误报失败
 HP_STATUS_JS=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-homeproxy/htdocs/luci-static/resources/view/homeproxy/status.js" 2>/dev/null | head -1)
+HP_RPCD_UC=$(find "$PACKAGE_PATH" -type f -path "*/luci-app-homeproxy/root/usr/share/rpcd/ucode/luci.homeproxy" 2>/dev/null | head -1)
 FIX_HOMEPROXY_TEST_SITES() {
 	sed -i "/type: 'bilibili'/d; /type: 'jd'/d; /type: 'github'/d; /type: 'youtube'/d" "$HP_STATUS_JS"
+	if [ -n "$HP_RPCD_UC" ] && [ -f "$HP_RPCD_UC" ]; then
+		sed -i 's|/usr/bin/curl --location|/usr/bin/curl -4 --location|g' "$HP_RPCD_UC"
+		grep -Fq '/usr/bin/curl -4 --location' "$HP_RPCD_UC"
+	fi
 	grep -Fq "type: 'baidu'" "$HP_STATUS_JS" && grep -Fq "type: 'google'" "$HP_STATUS_JS" && ! grep -Fq "type: 'bilibili'" "$HP_STATUS_JS"
 }
 if [ -n "$HP_STATUS_JS" ]; then
