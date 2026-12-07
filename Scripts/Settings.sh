@@ -54,15 +54,23 @@ MAKE
 						echo "${MIRROR_BASE}/packages/${WRT_ARCH}/${MIRROR_SUBDIR}/apk/${FEED}/packages.adb"
 					done
 					echo 'EOF'
-					# 为 APK 固件补充官方稳定版 packages-25.12 补充源（base / luci / packages，不挂 kmods，ABI 与 OpenSSL 3.5 一致，随时补装冷门小工具；安装时加 --allow-untrusted，切勿执行 apk upgrade）
+					# 为 APK 固件补充官方稳定版 packages-25.12 补充源（base / luci / packages，不挂 kmods，ABI 与 OpenSSL 3.5 一致，随时补装冷门小工具；切勿执行 apk upgrade）
 					echo 'cat << "EOF" > /etc/apk/repositories.d/customfeeds.list'
-					echo '# ImmortalWrt 25.12 官方国内镜像补充源（base / luci / packages，不含内核模块；安装时需加 --allow-untrusted，切勿执行 apk upgrade）'
+					echo '# ImmortalWrt 25.12 官方国内镜像补充源（base / luci / packages，不含内核模块；已内置官方公钥可直接 apk add，切勿执行 apk upgrade）'
 					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/base/packages.adb"
 					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/luci/packages.adb"
 					echo "https://mirrors.vsean.net/openwrt/releases/packages-25.12/${WRT_ARCH}/packages/packages.adb"
 					echo 'EOF'
+					# 内置 ImmortalWrt 25.12 官方 APK 公钥，避免官方补充源报 UNTRUSTED signature 警告
+					echo 'mkdir -p /etc/apk/keys'
+					echo 'cat << "EOF" > /etc/apk/keys/immortalwrt-25.12.pem'
+					echo '-----BEGIN PUBLIC KEY-----'
+					echo 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHWuRPmchzSKwenEyU7Og06A7Fi5s'
+					echo 'kJ2yc3B/0+CboE4Gd2DLuJGdq2E7qX8fqyb2+EJgwmBUadshKA0hET7EjA=='
+					echo '-----END PUBLIC KEY-----'
+					echo 'EOF'
 				} >> "$DEFAULT_CN_FILE"
-				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk + official 25.12 base/luci/packages) into 99-default-settings-chinese!"
+				echo "Injected custom APK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR/apk + official 25.12 base/luci/packages + immortalwrt-25.12.pem) into 99-default-settings-chinese!"
 			else
 				{
 					echo 'mkdir -p /etc/opkg'
