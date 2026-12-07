@@ -72,16 +72,18 @@ MAKE
 						echo "src/gz immortalwrt_${FEED} ${MIRROR_BASE}/packages/${WRT_ARCH}/${MIRROR_SUBDIR}/${FEED}"
 					done
 					echo 'EOF'
-					# 为 IPK 固件在 customfeeds.conf 中以注释形式预留官方 24.10 纯用户态源备忘（避免跨版本误升级 OpenSSL 3.5 底层库）
+					# 为 IPK 固件在 customfeeds.conf 中以注释形式预留官方 24.10 补充源备忘（base / luci / packages，避免跨版本误升级 OpenSSL 3.5 底层库）
 					echo 'if [ -f /etc/opkg/customfeeds.conf ] && ! grep -Fq "immortalwrt_2410_packages" /etc/opkg/customfeeds.conf; then'
 					echo '	cat << "EOF" >> /etc/opkg/customfeeds.conf'
-					echo '# 备选：ImmortalWrt 24.10 官方国内镜像纯用户态源（取消注释可临时装纯脚本小工具，切勿用于升级系统底层库）'
+					echo '# 备选：ImmortalWrt 24.10 官方国内镜像补充源（base / luci / packages；取消注释可临时装小工具，切勿用于升级系统底层库）'
+					echo "# src/gz immortalwrt_2410_base https://mirrors.vsean.net/openwrt/releases/packages-24.10/${WRT_ARCH}/base"
+					echo "# src/gz immortalwrt_2410_luci https://mirrors.vsean.net/openwrt/releases/packages-24.10/${WRT_ARCH}/luci"
 					echo "# src/gz immortalwrt_2410_packages https://mirrors.vsean.net/openwrt/releases/packages-24.10/${WRT_ARCH}/packages"
 					echo 'EOF'
 					echo 'fi'
 					echo "sed -i 's/^option check_signature/#option check_signature/' /etc/opkg.conf 2>/dev/null || true"
 				} >> "$DEFAULT_CN_FILE"
-				echo "Injected custom IPK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR + commented 24.10 fallback) into 99-default-settings-chinese!"
+				echo "Injected custom IPK mirror feeds ($MIRROR_BASE -> $MIRROR_SUBDIR + commented 24.10 base/luci/packages fallback) into 99-default-settings-chinese!"
 			fi
 		elif [[ "${WRT_FMT^^}" != "APK" ]] && [ -f "$GITHUB_WORKSPACE/Scripts/patches/99-default-settings-chinese" ]; then
 			# 兜底逻辑：当未传入 WRT_MIRROR_URL 且为 IPK 模式时，追加静态补丁模板
