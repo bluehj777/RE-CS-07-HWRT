@@ -188,8 +188,19 @@ DHCP_CONF="./package/network/services/dnsmasq/files/dhcp.conf"
 FIX "dns-rebind-off" "$DHCP_CONF" sed -i "s/option rebind_protection[[:space:]]\+1/option rebind_protection 0/" "$DHCP_CONF"
 
 # 12. 将“网络 -> 网络诊断”中的默认测试地址（Ping / 路由追踪 / DNS 查询）统一改为 www.baidu.com
+# 说明：diagnostics.js 会优先读取 UCI 配置 luci.diag.{dns,ping,route}，而该配置由 50_luci-mod-admin-full 在首次开机从 /etc/os-release 写入，
+#       因此需同时修补 uci-defaults 初始化脚本与前端兜底值
 DIAG_JS="$FEEDS_PATH/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/diagnostics.js"
-FIX "network-diag-baidu" "$DIAG_JS" sed -i "s/'openwrt\.org'/'www.baidu.com'/g" "$DIAG_JS"
+DIAG_UCI_DEF="$FEEDS_PATH/luci/modules/luci-mod-network/root/etc/uci-defaults/50_luci-mod-admin-full"
+FIX_NETWORK_DIAG_BAIDU() {
+	sed -i "s/'openwrt\.org'/'www.baidu.com'/g" "$DIAG_JS"
+	if [ -f "$DIAG_UCI_DEF" ]; then
+		sed -i "s/\${host:-openwrt\.org}/www.baidu.com/g" "$DIAG_UCI_DEF"
+		grep -Fq "set luci.diag.ping='www.baidu.com'" "$DIAG_UCI_DEF"
+	fi
+	grep -Fq "'www.baidu.com'" "$DIAG_JS"
+}
+FIX "network-diag-baidu" "$DIAG_JS" FIX_NETWORK_DIAG_BAIDU
 
 # 13. 默认启用 UPnP IGD & PCP/NAT-PMP 服务，并将通告上下行速率置 0（自动读取真实 WAN 速率），一套配置通吃公网与大内网拨号
 UPNP_CONF=$(find "$PACKAGE_PATH" "$FEEDS_PATH/packages/" -type f -path "*/miniupnpd/files/upnpd.config" 2>/dev/null | head -1)
