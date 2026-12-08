@@ -11,7 +11,7 @@
 - **上游源码**：`https://github.com/VIKINGYFY/immortalwrt.git`（`owrt` 分支，Linux `6.18` 内核 + OpenSSL `3.5.x`）
 - **纯血 `nftables` 与硬件加速**：
   - **有线网口加速**：原生 **Qualcomm PPE 硬件流量卸载** + `luci-app-qca-ppe-qos` 硬件级队列管理
-  - **USB 外设转发**：保留 `kmod-nss-wifi-drv` 驱动并启用 NSS Core 0 非无线数据面卸载，支持 **USB 5G 模块（Raw-IP）与 USB 网卡硬件转发加速**
+  - **USB 外设转发**：保留 `kmod-nss-wifi-drv` 驱动并启用 NSS Core 0 非无线数据面卸载，支持 **USB 5G 模块（Raw-IP）与 USB 网卡硬件转发加速**（注：上游 `nss-wifi` 内置开机 120 秒防崩溃熔断保护，若刚开机前 2 分钟内立刻重启/断电会残留 `/etc/nss-wifi.pending` 导致下次跳过 NSS Core 0；遇此情况执行 `rm -f /etc/nss-wifi.pending && reboot` 并等满 2 分钟即可恢复）
   - **NAT 增强**：集成 **SONiC FullCone NAT**（`fullconenat-sonic` + `luci-app-fullconenat-sonic`，原生挂载 `nftables`）
   - **内存释放优化**：彻底裁剪无用无线驱动与射频固件，切换 `ipq6018-nowifi` 设备树释放无线 Q6 预留内存（实机可用内存达 **1.87 GB / 2 GB**）
 - **双包管理格式支持（`PKG_FMT`）**：
